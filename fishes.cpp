@@ -283,7 +283,7 @@ Kinematics randomStart(float v) {
 }
 
 int main() {
-    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Fishes");
     SetTargetFPS(GetMonitorRefreshRate(GetCurrentMonitor()));
     Seabed seabed = loadSeabed();
