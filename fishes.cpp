@@ -593,8 +593,8 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
     Vector2 a_des = W_WALLS * a_walls + a_align / T_ALIGN +
                     a_cruise / T_CRUISE + W_COHERENCE * a_coh +
                     W_FISH_SEPARATION * a_sep +
-                    W_FLEE * fadeTowardWalls(Vector2Normalize(a_flee), self.pos,
-                                             params.wall_clearance);
+                    W_FLEE * Vector2Normalize(fadeTowardWalls(
+                                 a_flee, self.pos, params.wall_clearance));
     return a_des;
 }
 Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
