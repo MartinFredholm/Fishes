@@ -1,6 +1,12 @@
 # Known bugs
 
+None open.
+
+# Fixed
+
 ## Sharks stutter: about 1 frame in 12 takes two to three times as long
+
+**Status.** Fixed on 2026-11-30 by turning off vsync. Confirmed smooth by eye.
 
 **Symptom.** The sharks look like they run at about 30 fps, while the fish look smooth. The average frame rate is about 108 fps on a 120 Hz display, so the average does not show the problem.
 
@@ -22,11 +28,17 @@ A typical stretch of frame times, in ms: `8.5 8.5 8.5 8.4 14.4 8.5 9.1 15.7 8.5 
 
 **Where the time goes** (same profile, main thread): `DrawTriangleStrip` drawing the fish, about 1,600 samples, mostly in raylib's `rlVertex3f`, plus `EndDrawing` at about 730. On the OpenMP worker threads, `desiredFishAcceleration` dominates the CPU work.
 
-**Not yet known: which stage spikes in the slow frames.** Candidates, none confirmed:
-1. **Fish steering.** The OpenMP loop over `desiredFishAcceleration` could take longer when fish bunch up and grid cells hold more neighbours, or when worker threads wake up late.
-2. **Drawing the fish.** Each frame sends 4,000 × 30 vertices through raylib's immediate-mode batch, which may flush several times per frame.
-3. **Frame presentation.** `main` calls `SetTargetFPS(GetMonitorRefreshRate(...))` and also enables `FLAG_VSYNC_HINT`. raylib's own frame-limiting wait combined with vsync can miss a refresh when the frame finishes just after the deadline. The display then waits a whole extra refresh (8.3 ms), which fits the 14–17 ms frames. The 22–28 ms frames would need a second miss or a slow CPU frame.
+**Cause: the vsync swap in `EndDrawing`.** Measured on 2026-11-30 by timing each stage per frame. Simulation (about 1 ms) and building the draw batch (about 5.2 ms) take the same time in fast and slow frames. All of the extra time is in `EndDrawing`: about 2 ms normally, 10–18 ms in slow frames. It happens only with vsync on. About 6.5 ms of the 8.3 ms budget goes before the swap, so a small delay misses a refresh. raylib's `SetTargetFPS` wait on top of vsync makes some frames miss two refreshes.
 
-**Next step.** Time the three stages separately each frame (simulation, building the draw batch, `EndDrawing`), and log them with dt for the slow frames. To test candidate 3 on its own, compare one run with `SetTargetFPS(0)` and vsync on against one with `SetTargetFPS` as now and vsync off.
+| Config (700 frames each) | < 10 ms | 12–18 ms | 18–30 ms |
+|---|---|---|---|
+| vsync + `SetTargetFPS(120)` | 652 | 27 | 21 |
+| vsync, `SetTargetFPS(0)` | 614 | 85 | 0 |
+| No vsync, `SetTargetFPS(120)` | 699 | 0 | 0 |
+| Neither | 700 | 0 | 0 |
+
+Not measured: GPU time, so why the swap misses is a guess.
+
+**Fix.** `FLAG_VSYNC_HINT` removed; `SetTargetFPS` paces the frames. Possible side effect: frames average 8.46 ms against an 8.33 ms refresh, so one frame may repeat about every 0.5 s. Not seen when checked by eye.
 
 **How to reproduce the measurement.** In a copy of `fishes.cpp`, print `dt` once per frame just before the `std::swap` calls at the end of the main loop. Run for 6 s and bucket the values. Do not measure in the project build. Printing every frame adds a little time per frame.
