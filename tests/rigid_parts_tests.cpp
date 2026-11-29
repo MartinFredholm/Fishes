@@ -180,7 +180,6 @@ float turnAt(const std::vector<Vector2> &spine, int i) {
     return std::atan2(crossDir(u, w), u.x * w.x + u.y * w.y);
 }
 
-// Tangent at node 0 of the circle through nodes 0, 1 and 2.
 Vector2 noseTailward(const std::vector<Vector2> &spine) {
     Vector2 c = unit(sub(spine[1], spine[0]));
     float a = -turnAt(spine, 1) / 2;
@@ -244,6 +243,41 @@ TEST_CASE("pelvic fins attached at s = 0.54 and oriented by the tangent") {
                  LEFT);
         checkFin(shape.rigid_parts[BodyShape::PELVIC_RIGHT], spine, PELVIC,
                  RIGHT);
+    }
+}
+
+TEST_CASE("fin vertices 1 and last are the root's ends on the body edge") {
+    struct Fin {
+        BodyShape::RigidPart part;
+        FinSpec spec;
+        float side;
+    };
+    const Fin fins[] = {{BodyShape::PECTORAL_LEFT, PECTORAL, LEFT},
+                        {BodyShape::PECTORAL_RIGHT, PECTORAL, RIGHT},
+                        {BodyShape::PELVIC_LEFT, PELVIC, LEFT},
+                        {BodyShape::PELVIC_RIGHT, PELVIC, RIGHT}};
+    for (const KnownSpine &spine : testSpines()) {
+        CAPTURE(spine.nodes.size());
+        CAPTURE(spine.radius);
+        CAPTURE(spine.bend);
+        BodyShape shape = buildBodyShape(spine.nodes, L);
+        for (const Fin &fin : fins) {
+            CAPTURE(fin.part);
+            const std::vector<Vector2> &part = shape.rigid_parts[fin.part];
+            std::vector<Local> ends =
+                toLocal({part[1], part.back()}, spine, fin.spec.root_s);
+            auto [front, back] = std::minmax_element(
+                ends.begin(), ends.end(),
+                [](Local a, Local b) { return a.back < b.back; });
+            float root_length = (fin.spec.root_end_s - fin.spec.root_s) * L;
+            CHECK(std::abs(front->back) <= MM);
+            CHECK(std::abs(back->back - root_length) <= MM);
+            CHECK(fin.side * front->left >=
+                  fin.spec.root_half_width_min * L - MM);
+            CHECK(fin.side * front->left <=
+                  fin.spec.root_half_width_max * L + MM);
+            CHECK(fin.side * back->left > MM);
+        }
     }
 }
 

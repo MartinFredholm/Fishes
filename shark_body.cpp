@@ -60,8 +60,7 @@ struct PartVertex {
 
 using PartOutline = std::vector<PartVertex>;
 
-// The leading-edge curve between the spec's span, tip and chord points is a
-// guess. The leading edge lies ahead of the attachment so that it covers the
+// The leading edge lies ahead of the attachment so that it covers the
 // outline's blunt front; the fan therefore starts and ends at the leading-edge
 // midline to close around the attachment.
 const PartOutline CEPHALOFOIL_OUTLINE = {
@@ -89,8 +88,7 @@ struct DorsalFinShape {
 constexpr DorsalFinShape FIRST_DORSAL_FIN = {0.30f, 0.47f, 0.007f};
 constexpr DorsalFinShape SECOND_DORSAL_FIN = {0.67f, 0.75f, 0.004f};
 
-// Thickest just behind the leading edge; u runs from the leading edge (0) to
-// the free rear tip (1).
+// u runs from the leading edge (0) to the free rear tip (1).
 constexpr std::array<Knot, 5> DORSAL_THICKNESS_OVER_BASE = {
     {{0.0f, 0.0f}, {0.1f, 1.0f}, {0.35f, 0.8f}, {0.7f, 0.35f}, {1.0f, 0.0f}}};
 constexpr int DORSAL_FIN_SAMPLES = 12;
