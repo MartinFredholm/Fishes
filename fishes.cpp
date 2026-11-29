@@ -5,6 +5,7 @@
 #include "shark_avoidance.h"
 #include "shark_body.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -13,7 +14,20 @@ constexpr int N_SHARKS = 2;
 
 constexpr float FISH_WIDTH = 0.05f;
 constexpr float FISH_LENGTH = 0.25f;
-constexpr Color FISH_COLOR = BLUE;
+
+// Hue in degrees; saturation and value in [0, 1].
+constexpr float FISH_HUE = 210.0f;
+constexpr float FISH_HUE_JITTER = 10.0f;
+constexpr float FISH_SATURATION_MIN = 0.75f;
+constexpr float FISH_SATURATION_MAX = 1.0f;
+constexpr float FISH_VALUE_MIN = 0.7f;
+constexpr float FISH_VALUE_MAX = 0.95f;
+
+// Tail wave h(s) = A·L·s²·sin(k·s − phase), s from 0 at the nose to 1 at the
+// tail tip. A, k and St as for the shark body wave.
+constexpr float FISH_WAVE_AMPLITUDE = 0.1f;
+constexpr float FISH_WAVE_NUMBER = 5.3f;
+constexpr float FISH_STROUHAL = 0.3f;
 
 constexpr MotionParams FISH_MOTION = {.v_min = 0.4f,
                                       .v_cruise = 0.6f,
@@ -61,6 +75,17 @@ constexpr float SHARK_HUNGER_RATE = 0.05f;
 constexpr float SHARK_EAT_DISTANCE = 0.3f;
 constexpr float SHARK_EAT_DURATION = 5.0f;
 
+constexpr int BLOOD_PUFFS = 10;
+constexpr Color BLOOD_COLOR = {190, 15, 25, 255};
+constexpr float BLOOD_PUFF_ALPHA = 0.25f;
+// In s.
+constexpr float BLOOD_LIFETIME = 4.0f;
+constexpr float BLOOD_SPREAD_TIME = 1.0f;
+// In m.
+constexpr float BLOOD_SPREAD = 0.35f;
+constexpr float BLOOD_PUFF_RADIUS_START = 0.06f;
+constexpr float BLOOD_PUFF_RADIUS_END = 0.3f;
+
 constexpr float SPAWN_MARGIN = 1.0f;
 constexpr float MAX_DT = 1.0f / 30.0f;
 
@@ -79,6 +104,20 @@ constexpr float W_CHASE = 3.0f;
 struct Fish {
     Kinematics kin;
     bool dead;
+    float tail_phase;
+    Color color;
+};
+
+struct BloodPuff {
+    Vector2 direction;
+    float spread_scale;
+    float radius_scale;
+};
+
+struct BloodCloud {
+    Vector2 pos;
+    float age;
+    std::array<BloodPuff, BLOOD_PUFFS> puffs;
 };
 
 struct Target {
@@ -163,11 +202,21 @@ Commands safetyFilter(Commands cmd, const Kinematics &kin,
 
 Hunger sharkUpdateHunger(const Shark &shark, float dt);
 
-void killFish(std::vector<Shark> &sharks, std::vector<Fish> &fish);
+std::vector<Vector2> killFish(std::vector<Shark> &sharks,
+                              std::vector<Fish> &fish);
 
-void drawBody(const Kinematics &kin, float length, float width, Color color);
+float advanceTailPhase(float phase, float v, float dt);
+
+Color randomFishColor();
+
+BloodCloud spawnBloodCloud(Vector2 pos);
+
+void drawBody(const Kinematics &kin, float tail_phase, float length,
+              float width, Color color);
 
 void drawShark(const SharkBody &body, Color color);
+
+void drawBloodCloud(const BloodCloud &cloud);
 
 float randomUniform(float lo, float hi) {
     constexpr int RESOLUTION = 1 << 20;
@@ -183,16 +232,19 @@ Kinematics randomStart(float v) {
 }
 
 int main() {
-    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT);
+    SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Fishes");
-    SetTargetFPS(60);
+    SetTargetFPS(GetMonitorRefreshRate(GetCurrentMonitor()));
 
     std::vector<Fish> fish_old(N_FISH), fish_new(N_FISH);
     std::vector<Shark> sharks_old(N_SHARKS), sharks_new(N_SHARKS);
+    std::vector<BloodCloud> blood_clouds;
 
     for (Fish &f : fish_old) {
         f.kin = randomStart(FISH_MOTION.v_cruise);
         f.dead = false;
+        f.tail_phase = randomUniform(0.0f, 2 * PI);
+        f.color = randomFishColor();
     }
 
     for (Shark &s : sharks_old) {
@@ -219,6 +271,8 @@ int main() {
             Commands cmd = getCommands(a, fish_old[i].kin, FISH_MOTION);
             cmd = safetyFilter(cmd, fish_old[i].kin, FISH_MOTION);
             fish_new[i].kin = integrate(fish_old[i].kin, cmd, FISH_MOTION, dt);
+            fish_new[i].tail_phase =
+                advanceTailPhase(fish_old[i].tail_phase, fish_new[i].kin.v, dt);
         }
 
         for (int i = 0; i < (int)sharks_old.size(); ++i) {
@@ -237,14 +291,22 @@ int main() {
                 sharkGetTarget(i, sharks_old, fish_old, grid);
         }
 
-        killFish(sharks_new, fish_new);
+        for (Vector2 p : killFish(sharks_new, fish_new))
+            blood_clouds.push_back(spawnBloodCloud(p));
+        for (BloodCloud &c : blood_clouds)
+            c.age += dt;
+        std::erase_if(blood_clouds, [](const BloodCloud &c) {
+            return c.age > BLOOD_LIFETIME;
+        });
 
         BeginDrawing();
         ClearBackground(BLACK);
         for (const Fish &f : fish_new)
             if (!f.dead) {
-                drawBody(f.kin, FISH_LENGTH, FISH_WIDTH, FISH_COLOR);
+                drawBody(f.kin, f.tail_phase, FISH_LENGTH, FISH_WIDTH, f.color);
             }
+        for (const BloodCloud &c : blood_clouds)
+            drawBloodCloud(c);
         for (const Shark &s : sharks_new)
             drawShark(s.body, SHARK_COLOR);
         EndDrawing();
@@ -264,7 +326,9 @@ Hunger sharkUpdateHunger(const Shark &shark, float dt) {
     }
     return hunger;
 }
-void killFish(std::vector<Shark> &sharks, std::vector<Fish> &fish) {
+std::vector<Vector2> killFish(std::vector<Shark> &sharks,
+                              std::vector<Fish> &fish) {
+    std::vector<Vector2> killed;
     for (Shark &s : sharks) {
         if (s.target.index < 0) {
             continue;
@@ -275,17 +339,40 @@ void killFish(std::vector<Shark> &sharks, std::vector<Fish> &fish) {
              45 * DEG2RAD) &&
             (s.hunger.time > SHARK_EAT_DURATION)) {
             target.dead = true;
+            killed.push_back(target.kin.pos);
             s.hunger.value = 0.0;
             s.hunger.time = 0.0;
         }
     }
+    return killed;
+}
+
+float advanceTailPhase(float phase, float v, float dt) {
+    float omega = 2 * PI * FISH_STROUHAL * v /
+                  (2 * FISH_WAVE_AMPLITUDE * FISH_LENGTH);
+    return std::fmod(phase + omega * dt, 2 * PI);
+}
+
+Color randomFishColor() {
+    return ColorFromHSV(
+        FISH_HUE + randomUniform(-FISH_HUE_JITTER, FISH_HUE_JITTER),
+        randomUniform(FISH_SATURATION_MIN, FISH_SATURATION_MAX),
+        randomUniform(FISH_VALUE_MIN, FISH_VALUE_MAX));
+}
+
+BloodCloud spawnBloodCloud(Vector2 pos) {
+    BloodCloud cloud{pos, 0.0f, {}};
+    for (BloodPuff &puff : cloud.puffs) {
+        float angle = randomUniform(0.0f, 2 * PI);
+        puff = {{std::cos(angle), std::sin(angle)},
+                randomUniform(0.0f, 1.0f),
+                randomUniform(0.5f, 1.0f)};
+    }
+    return cloud;
 }
 
 Vector2 toPixels(Vector2 p) { return p / METERS_PER_PIXEL; }
 
-// Fish outline from nose to tail: x along the heading in units of length,
-// y the half-width in units of half the body width. The tail fin is the last
-// 35% of the length.
 constexpr Vector2 FISH_OUTLINE[] = {
     {0.5f, 0.0f},    {0.46f, 0.35f},  {0.4f, 0.62f},   {0.32f, 0.83f},
     {0.22f, 0.96f},  {0.12f, 1.0f},   {0.02f, 0.96f},  {-0.07f, 0.82f},
@@ -294,14 +381,17 @@ constexpr Vector2 FISH_OUTLINE[] = {
 
 constexpr int FISH_OUTLINE_SIZE = sizeof(FISH_OUTLINE) / sizeof(Vector2);
 
-// Right before left gives counter-clockwise triangles on screen, which raylib
-// needs to not cull them.
-void drawBody(const Kinematics &kin, float length, float width, Color color) {
+void drawBody(const Kinematics &kin, float tail_phase, float length,
+              float width, Color color) {
     Vector2 fwd = kin.heading;
     Vector2 left = {fwd.y, -fwd.x};
     Vector2 strip[2 * FISH_OUTLINE_SIZE];
     for (int i = 0; i < FISH_OUTLINE_SIZE; ++i) {
-        Vector2 centre = kin.pos + fwd * (FISH_OUTLINE[i].x * length);
+        float s = 0.5f - FISH_OUTLINE[i].x;
+        float wave = FISH_WAVE_AMPLITUDE * length * s * s *
+                     std::sin(FISH_WAVE_NUMBER * s - tail_phase);
+        Vector2 centre =
+            kin.pos + fwd * (FISH_OUTLINE[i].x * length) + left * wave;
         Vector2 side = left * (FISH_OUTLINE[i].y * width / 2);
         strip[2 * i] = toPixels(centre - side);
         strip[2 * i + 1] = toPixels(centre + side);
@@ -309,8 +399,6 @@ void drawBody(const Kinematics &kin, float length, float width, Color color) {
     DrawTriangleStrip(strip, 2 * FISH_OUTLINE_SIZE, color);
 }
 
-// Right before left gives counter-clockwise triangles on screen, which raylib
-// needs to not cull them.
 void drawShark(const SharkBody &body, Color color) {
     BodyShape shape = buildBodyShape(body.spine, SHARK_BODY.length);
     std::vector<Vector2> strip;
@@ -326,6 +414,21 @@ void drawShark(const SharkBody &body, Color color) {
         for (Vector2 p : part)
             fan.push_back(toPixels(p));
         DrawTriangleFan(fan.data(), (int)fan.size(), color);
+    }
+}
+
+void drawBloodCloud(const BloodCloud &cloud) {
+    float life_left = 1.0f - cloud.age / BLOOD_LIFETIME;
+    float growth = 1.0f - std::exp(-cloud.age / BLOOD_SPREAD_TIME);
+    Color color = Fade(BLOOD_COLOR, BLOOD_PUFF_ALPHA * life_left * life_left);
+    float radius = Lerp(BLOOD_PUFF_RADIUS_START, BLOOD_PUFF_RADIUS_END, growth);
+    for (const BloodPuff &puff : cloud.puffs) {
+        Vector2 centre = cloud.pos + puff.direction *
+                                         (BLOOD_SPREAD * puff.spread_scale *
+                                          growth);
+        DrawCircleV(toPixels(centre), radius * puff.radius_scale /
+                                          METERS_PER_PIXEL,
+                    color);
     }
 }
 
