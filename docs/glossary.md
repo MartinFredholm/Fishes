@@ -2,7 +2,7 @@
 
 ## Entities and dynamics
 
-**Fish**: The 0.2 m schooling prey (boids). `kin.pos` is its body centre. Drawn as a triangle.
+**Fish**: The 0.25 m schooling prey (boids). `kin.pos` is its body centre. Drawn as a top-down outline with a tail wave, each fish in its own shade of blue.
 _Not to be confused with_: shark.
 
 **Shark**: A 3 m scalloped hammerhead (*Sphyrna lewini*), the predator. It is the only entity with a body (spine, body wave, outline and rigid parts).
@@ -15,6 +15,11 @@ _Not to be confused with_: body centre, which is what `kin.pos` means for fish.
 
 **Wall clearance**: `MotionParams::wall_clearance`, in meters. It moves the walls inward for one entity, in the wall repulsion, the flee wall fade and the safety filter. Shark: `SHARK_HALF_SPAN_AT_PECTORAL_TIPS` (0.6 m), so the drawn body stays inside the window. Fish: 0. It is applied around `kin.pos`.
 _Not to be confused with_: `WALL_BUFFER_DIST`, the distance at which wall repulsion starts.
+
+**Flee**: A fish's steering term away from the sharks' body lines within `FISH_FLEE_RANGE`. Its direction comes from all sharks in range. Its strength is always `W_FLEE`, whatever the distance.
+
+**Flee wall fade**: Near a wall, the part of the flee that points into the wall fades, each axis on its own. It uses the wall repulsion's ramp: no fade at `WALL_BUFFER_DIST` from the wall, fully gone at the wall. The part along the wall stays, so cornered fish run along the wall instead of into it.
+_Not to be confused with_: wall repulsion, which pushes away from the wall and does not depend on the sharks.
 
 ## Shark body
 
@@ -53,7 +58,7 @@ _Not to be confused with_: shark separation, the soft steering term from `SHARK_
 
 **Body update**: The first test seam. `updateSharkBody` takes the previous `SharkBody`, the `Kinematics` and dt, and returns the new nose path, phase, wave scale and spine. It works with any dt ≤ 1/30 s.
 
-**Body geometry**: The second test seam. `buildBodyShape` takes the spine and returns a `BodyShape` (outline and rigid parts) in world meters. Conversion to pixels happens only when drawing.
+**Body geometry**: The second test seam. `buildBodyShape` takes the spine and returns a `BodyShape` (outline, rigid parts and dorsal fins) in world meters. Conversion to pixels happens only when drawing.
 
 ## Shark shape
 
@@ -63,12 +68,16 @@ _Not to be confused with_: shark separation, the soft steering term from `SHARK_
 
 **Caudal taper**: The end of the outline, from s ≈ 0.75 to the tail tip. It is the caudal fin seen edge-on from above. There is no separate caudal shape.
 
-**Rigid part**: A shape that does not bend: attached to the spine at its s position and oriented by the local spine tangent. Each is a triangle fan around its attachment point, wound like the outline strip. The shark has five: the cephalofoil, two pectoral fins and two pelvic fins. Dorsal fins are not drawn.
+**Rigid part**: A shape that does not bend: attached to the spine at its s position and oriented by the local spine tangent. Each is a triangle fan around its attachment point, wound like the outline strip. The shark has five: the cephalofoil, two pectoral fins and two pelvic fins. The dorsal fins are not rigid parts.
 
 **Cephalofoil**: The hammerhead's wide, flat head. A rigid part attached at the nose, span 0.27 L, leading edge 0.01 L ahead of the nose, wing tips swept back to s ≈ 0.07.
 
 **Pectoral fins**: The large paired fins behind the head. Root from s 0.26 to 0.32, span 0.14 L each, tips swept back to s ≈ 0.38.
 
 **Pelvic fins**: The small paired fins near mid-body. Root from s 0.54 to 0.57, span 0.04 L each, tips swept back to s ≈ 0.60.
+
+**Dorsal fins**: The two fins on the back, seen edge-on from above. Each is a thin strip that follows the drawn spine, so it bends with the body: the first from s 0.30 to 0.47, the second from s 0.67 to 0.75. Drawn in the marking colour.
+
+**Fin-root seam**: A line in the marking colour along the root of each pectoral and pelvic fin, where it meets the body.
 
 **Shape values**: The width profile and the rigid-part dimensions, as fractions of L. They were approved by eye against a top-view photo of a scalloped hammerhead.
