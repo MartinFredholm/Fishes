@@ -13,10 +13,8 @@ struct BodyParams {
     float strouhal;
     int length_passes;
     float front_stiff_s;
-    // In rad/s.
-    float glide_full_yaw_rate;
-    // In s.
-    float glide_time_constant;
+    float glide_full_yaw_rate; // [rad/s]
+    float glide_time_constant; // [s]
 };
 
 // arc increases toward the nose.

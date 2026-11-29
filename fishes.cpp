@@ -15,9 +15,8 @@ constexpr int N_SHARKS = 2;
 constexpr float FISH_WIDTH = 0.05f;
 constexpr float FISH_LENGTH = 0.25f;
 
-// Hue in degrees; saturation and value in [0, 1].
-constexpr float FISH_HUE = 210.0f;
-constexpr float FISH_HUE_JITTER = 10.0f;
+constexpr float FISH_HUE = 210.0f;       // [deg]
+constexpr float FISH_HUE_JITTER = 10.0f; // [deg]
 constexpr float FISH_SATURATION_MIN = 0.75f;
 constexpr float FISH_SATURATION_MAX = 1.0f;
 constexpr float FISH_VALUE_MIN = 0.7f;
@@ -47,8 +46,7 @@ constexpr float FISH_COMFORT_RANGE = 0.3f;
 constexpr float SHARK_LENGTH = 3.0f;
 constexpr Color SHARK_COLOR = {78, 82, 86, 255};
 constexpr Color SHARK_MARKING_COLOR = {50, 53, 57, 255};
-// In m.
-constexpr float SHARK_SEAM_WIDTH = 0.02f;
+constexpr float SHARK_SEAM_WIDTH = 0.02f; // [m]
 
 constexpr float SHARK_HALF_SPAN_AT_PECTORAL_TIPS = 0.2f * SHARK_LENGTH;
 
@@ -88,42 +86,32 @@ constexpr float SHARK_EAT_DURATION = 5.0f;
 constexpr int BLOOD_PUFFS = 10;
 constexpr Color BLOOD_COLOR = {190, 15, 25, 255};
 constexpr float BLOOD_PUFF_ALPHA = 0.25f;
-// In s.
-constexpr float BLOOD_LIFETIME = 4.0f;
-constexpr float BLOOD_SPREAD_TIME = 1.0f;
-// In m.
-constexpr float BLOOD_SPREAD = 0.35f;
-constexpr float BLOOD_PUFF_RADIUS_START = 0.06f;
-constexpr float BLOOD_PUFF_RADIUS_END = 0.3f;
+constexpr float BLOOD_LIFETIME = 4.0f;           // [s]
+constexpr float BLOOD_SPREAD_TIME = 1.0f;        // [s]
+constexpr float BLOOD_SPREAD = 0.35f;            // [m]
+constexpr float BLOOD_PUFF_RADIUS_START = 0.06f; // [m]
+constexpr float BLOOD_PUFF_RADIUS_END = 0.3f;    // [m]
 
 constexpr Color SAND_COLOR = {12, 16, 22, 255};
-// In m.
-constexpr float SAND_RIPPLE_WAVELENGTH = 0.45f;
-// Direction the ripples advance in, from the +x axis toward +y (screen down).
+constexpr float SAND_RIPPLE_WAVELENGTH = 0.45f; // [m]
+// Direction the ripples advance in, from +x toward +y (screen down).
 constexpr float SAND_RIPPLE_ANGLE = 45.0f * DEG2RAD;
-// Ripple phase shift in rad per unit of noise, bending the crests.
-constexpr float SAND_RIPPLE_BEND = 30.0f;
-// Fraction of a ripple wavelength taken by the gentle up-current slope; the
-// steep lee slope takes the rest.
+constexpr float SAND_RIPPLE_BEND = 30.0f; // [rad per unit of noise]
+// Fraction of a ripple wavelength on the gentle up-current slope.
 constexpr float SAND_RIPPLE_STOSS = 0.75f;
-// The bend noise is drawn at 1/SAND_BEND_DOWNSAMPLE resolution and smoothed
-// up, so the crests bend without jitter.
+// Drawn at 1/SAND_BEND_DOWNSAMPLE resolution so the crests bend without
+// jitter.
 constexpr int SAND_BEND_DOWNSAMPLE = 16;
 // Brightness factors applied to SAND_COLOR.
 constexpr float SAND_RIPPLE_CONTRAST = 0.1f;
 constexpr float SAND_MOTTLE = 0.12f;
 constexpr float SAND_GRAIN = 0.03f;
-// Perlin noise periods across the window width.
-constexpr float SAND_BEND_SCALE = 2.0f;
-constexpr float SAND_MOTTLE_SCALE = 4.0f;
+constexpr float SAND_BEND_SCALE = 2.0f;   // [Perlin periods per window width]
+constexpr float SAND_MOTTLE_SCALE = 4.0f; // [Perlin periods per window width]
 
-// Caustics: light focused by the surface waves into a moving net of lines.
-// In m.
-constexpr float CAUSTIC_CELL_SIZE = 2.0f;
-// In rad/s.
-constexpr float CAUSTIC_DRIFT = 0.25f;
-// Light added on top of the sharks, as a fraction of full white.
-constexpr float CAUSTIC_STRENGTH = 0.045f;
+constexpr float CAUSTIC_CELL_SIZE = 2.0f;  // [m]
+constexpr float CAUSTIC_DRIFT = 0.25f;     // [rad/s]
+constexpr float CAUSTIC_STRENGTH = 0.045f; // [fraction of full white]
 constexpr Color CAUSTIC_COLOR = {200, 225, 255, 255};
 
 constexpr float SPAWN_MARGIN = 1.0f;
@@ -132,15 +120,14 @@ constexpr float MAX_DT = 1.0f / 30.0f;
 constexpr float WALL_BUFFER_DIST = 3.0f;
 constexpr float SHARK_WALL_BUFFER_DIST = 1.5f;
 constexpr float SAFETY_MARGIN = 0.1f;
-// W_COHERENCE is in 1/s^2; the other W_ weights are in m/s^2.
-constexpr float W_WALLS = 5.0f;
+constexpr float W_WALLS = 5.0f; // [m/s^2]
 constexpr float T_ALIGN = 0.3f;
 constexpr float T_CRUISE = 0.5f;
-constexpr float W_COHERENCE = 1.0f;
-constexpr float W_FISH_SEPARATION = 1.5f;
-constexpr float W_SHARK_SEPARATION = 4.0f;
-constexpr float W_FLEE = 3.0f;
-constexpr float W_CHASE = 3.0f;
+constexpr float W_COHERENCE = 1.0f;        // [1/s^2]
+constexpr float W_FISH_SEPARATION = 1.5f;  // [m/s^2]
+constexpr float W_SHARK_SEPARATION = 4.0f; // [m/s^2]
+constexpr float W_FLEE = 3.0f;             // [m/s^2]
+constexpr float W_CHASE = 3.0f;            // [m/s^2]
 
 struct Fish {
     Kinematics kin;

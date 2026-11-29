@@ -14,7 +14,7 @@ struct OtherShark {
     std::vector<Vector2> body_line;
 };
 
-// World frame, meters, y down. Positive turn rate turns screen-left of the
+// World frame [m], y down. Positive turn rate turns screen-left of the
 // swimming direction. others does not contain the shark itself.
 Commands avoidSharks(const Kinematics &self, Commands commanded,
                      const std::vector<OtherShark> &others,

@@ -139,7 +139,7 @@ float segmentLength(const BodyParams &params) {
     return params.length / (params.node_count - 1);
 }
 
-// In 1/m, signed like kin.r. The turn between two chords of one segment each,
+// [1/m], signed like kin.r. The turn between two chords of one segment each,
 // centred on the node's arc, is exact on a circle and averages out the uneven
 // spacing of the path points.
 std::vector<float> pathCurvatureAtNodes(const std::vector<PathPoint> &path,
