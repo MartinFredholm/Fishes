@@ -69,6 +69,17 @@ const PartOutline CEPHALOFOIL_OUTLINE = {
     {0.07f, 0.13f},    {0.05f, 0.0f},     {0.07f, -0.13f},  {0.06f, -0.135f},
     {0.04f, -0.125f},  {0.01f, -0.08f},   {-0.01f, 0.0f}};
 
+// Over length, in the cephalofoil's frame; the eyes sit at its outer front
+// corners and bulge past the outline.
+struct EyeBump {
+    float back;
+    float left;
+    float radius;
+};
+
+constexpr EyeBump EYE_BUMP = {0.045f, 0.127f, 0.011f};
+constexpr int EYE_BUMP_SEGMENTS = 12;
+
 struct FinShape {
     float root_s;
     float root_end_s;
@@ -225,6 +236,18 @@ PartOutline leftFinOutline(const FinShape &fin) {
             {0.0f, root_half},
             {fin.tip_s - fin.root_s, root_half + fin.span_from_edge},
             {fin.root_end_s - fin.root_s, halfWidth(fin.root_end_s)}};
+}
+
+// A fan around the centre, wound like the fins and closed by repeating the
+// first rim vertex.
+PartOutline leftEyeBumpOutline() {
+    PartOutline outline = {{EYE_BUMP.back, EYE_BUMP.left}};
+    for (int k = 0; k <= EYE_BUMP_SEGMENTS; ++k) {
+        float angle = 2.0f * PI * k / EYE_BUMP_SEGMENTS;
+        outline.push_back({EYE_BUMP.back - EYE_BUMP.radius * std::cos(angle),
+                           EYE_BUMP.left + EYE_BUMP.radius * std::sin(angle)});
+    }
+    return outline;
 }
 
 // Reversing all but the first vertex keeps the winding and the fan centre.
@@ -422,5 +445,8 @@ BodyShape buildBodyShape(const std::vector<Vector2> &spine, float length) {
         placePart(spine, PELVIC_FIN.root_s, mirrored(pelvic), length);
     for (const DorsalFinShape &fin : {FIRST_DORSAL_FIN, SECOND_DORSAL_FIN})
         shape.dorsal_fins.push_back(placeDorsalFin(spine, fin, length));
+    PartOutline eye = leftEyeBumpOutline();
+    shape.eye_bumps = {placePart(spine, 0.0f, eye, length),
+                       placePart(spine, 0.0f, mirrored(eye), length)};
     return shape;
 }

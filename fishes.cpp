@@ -2,6 +2,7 @@
 #include "motion.h"
 #include "raylib.h"
 #include "raymath.h"
+#include "rlgl.h"
 #include "shark_avoidance.h"
 #include "shark_body.h"
 #include <algorithm>
@@ -40,13 +41,18 @@ constexpr MotionParams FISH_MOTION = {.v_min = 0.4f,
                                       .wall_clearance = 0.0f};
 
 constexpr float FISH_SIGHT_RANGE = 0.7f;
-constexpr float FISH_FLEE_RANGE = 5.5f;
+constexpr float FISH_FLEE_RANGE = 3.5f;
 constexpr float FISH_COMFORT_RANGE = 0.3f;
 
 constexpr float SHARK_LENGTH = 3.0f;
-constexpr Color SHARK_COLOR = {78, 82, 86, 255};
-constexpr Color SHARK_MARKING_COLOR = {50, 53, 57, 255};
+constexpr Color SHARK_COLOR = {76, 77, 78, 255};
+constexpr Color SHARK_SHADOW_COLOR = {48, 49, 50, 255};
+constexpr Color SHARK_MARKING_COLOR = {40, 41, 42, 255};
 constexpr float SHARK_SEAM_WIDTH = 0.02f; // [m]
+constexpr float SHARK_HEAD_SHADE_BLEND = 0.15f * SHARK_LENGTH; // [m]
+// Toward the light; x right and y down on screen, z toward the viewer.
+constexpr Vector3 SHARK_LIGHT_DIRECTION = {0.5f, -0.3f, 0.8f};
+constexpr int SHARK_SHADE_STEPS_PER_SIDE = 6;
 
 constexpr float SHARK_HALF_SPAN_AT_PECTORAL_TIPS = 0.2f * SHARK_LENGTH;
 
@@ -63,9 +69,9 @@ constexpr MotionParams SHARK_MOTION = {.v_min = 0.8f,
 
 constexpr float SHARK_TURN_RADIUS_AT_V_MAX =
     SHARK_MOTION.v_max / SHARK_MOTION.r_max;
-constexpr float FISH_ESCAPE_RANGE = SHARK_TURN_RADIUS_AT_V_MAX;
+constexpr float FISH_ESCAPE_RANGE = 1.2*SHARK_TURN_RADIUS_AT_V_MAX;
 // Angle between the shark's heading and a close fish's escape direction.
-constexpr float FISH_BREAK_ANGLE = 70.0f * DEG2RAD;
+constexpr float FISH_BREAK_ANGLE = 60.0f * DEG2RAD;
 
 constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .node_count = 24,
@@ -242,7 +248,8 @@ BloodCloud spawnBloodCloud(Vector2 pos);
 void drawBody(const Kinematics &kin, float tail_phase, float length,
               float width, Color color);
 
-void drawShark(const SharkBody &body, Color color, Color marking_color);
+void drawShark(const SharkBody &body, Color lit_color, Color shadow_color,
+               Color marking_color);
 
 void drawBloodCloud(const BloodCloud &cloud);
 
@@ -355,7 +362,8 @@ int main() {
             drawBloodCloud(c);
         beginCausticLight(seabed, (float)GetTime());
         for (const Shark &s : sharks_new)
-            drawShark(s.body, SHARK_COLOR, SHARK_MARKING_COLOR);
+            drawShark(s.body, SHARK_COLOR, SHARK_SHADOW_COLOR,
+                      SHARK_MARKING_COLOR);
         EndShaderMode();
         EndDrawing();
 
@@ -611,19 +619,149 @@ void drawSpineStrip(const SpineStrip &band, Color color) {
     DrawTriangleStrip(strip.data(), (int)strip.size(), color);
 }
 
+void vertex(Vector2 p, Color color) {
+    rlColor4ub(color.r, color.g, color.b, color.a);
+    Vector2 px = toPixels(p);
+    rlVertex2f(px.x, px.y);
+}
+
+// The body's cross-section is a half-cylinder: u is the signed offset from the
+// centre line over the shade width, positive toward left.
+Color litColor(Vector2 left, float u, Color lit_color, Color shadow_color) {
+    u = Clamp(u, -1.0f, 1.0f);
+    Vector3 normal = {u * left.x, u * left.y,
+                      std::sqrt(std::max(0.0f, 1.0f - u * u))};
+    float diffuse = std::max(
+        0.0f,
+        Vector3DotProduct(normal, Vector3Normalize(SHARK_LIGHT_DIRECTION)));
+    return ColorLerp(shadow_color, lit_color, diffuse);
+}
+
+Color flatLitColor(Color lit_color, Color shadow_color) {
+    return litColor({0.0f, 0.0f}, 0.0f, lit_color, shadow_color);
+}
+
+struct ShadedVertex {
+    Vector2 pos;
+    Color color;
+};
+
+void vertex(ShadedVertex v) { vertex(v.pos, v.color); }
+
+// Same winding as drawSpineStrip, with columns ordered right to left.
+void drawLitSpineStrip(const SpineStrip &band,
+                       const std::vector<float> &shade_widths,
+                       Color lit_color, Color shadow_color) {
+    constexpr int COLUMNS = 2 * SHARK_SHADE_STEPS_PER_SIDE + 1;
+    auto row = [&](size_t i) {
+        Vector2 centre = (band.left[i] + band.right[i]) / 2;
+        Vector2 to_left = band.left[i] - centre;
+        float half_width = Vector2Length(to_left);
+        Vector2 left = to_left / half_width;
+        std::array<ShadedVertex, COLUMNS> vertices;
+        for (int k = 0; k < COLUMNS; ++k) {
+            float fraction = (float)(k - SHARK_SHADE_STEPS_PER_SIDE) /
+                             SHARK_SHADE_STEPS_PER_SIDE;
+            float u = fraction * half_width / shade_widths[i];
+            vertices[k] = {centre + to_left * fraction,
+                           litColor(left, u, lit_color, shadow_color)};
+        }
+        return vertices;
+    };
+    rlBegin(RL_TRIANGLES);
+    auto front = row(0);
+    for (size_t i = 0; i + 1 < band.left.size(); ++i) {
+        auto back = row(i + 1);
+        for (int k = 0; k + 1 < COLUMNS; ++k) {
+            vertex(front[k]);
+            vertex(front[k + 1]);
+            vertex(back[k]);
+            vertex(back[k]);
+            vertex(front[k + 1]);
+            vertex(back[k + 1]);
+        }
+        front = back;
+    }
+    rlEnd();
+}
+
+struct HeadExtent {
+    float half_span; // [m]
+    float rear;      // [m] behind the nose
+};
+
+HeadExtent headExtent(const std::vector<Vector2> &head, Vector2 forward) {
+    Vector2 left = {forward.y, -forward.x};
+    HeadExtent extent{0.0f, 0.0f};
+    for (Vector2 p : head) {
+        extent.half_span = std::max(
+            extent.half_span, std::abs(Vector2DotProduct(p - head[0], left)));
+        extent.rear =
+            std::max(extent.rear, -Vector2DotProduct(p - head[0], forward));
+    }
+    return extent;
+}
+
+// Just behind the head the body takes the head's shade width, so the two
+// shade as one shape, then eases back to its own half-width.
+std::vector<float> bodyShadeWidths(const SpineStrip &band, HeadExtent head,
+                                   float length) {
+    size_t n = band.left.size();
+    std::vector<float> widths(n);
+    for (size_t i = 0; i < n; ++i) {
+        float arc = length * i / (n - 1);
+        float t = Clamp((arc - head.rear) / SHARK_HEAD_SHADE_BLEND, 0.0f, 1.0f);
+        float head_weight = 1.0f - t * t * (3.0f - 2.0f * t);
+        float half_width = Vector2Distance(band.left[i], band.right[i]) / 2;
+        widths[i] = std::max(half_width, head.half_span * head_weight);
+    }
+    return widths;
+}
+
+// Lit as a cross-section through axis, the centre line, like the body.
+void drawLitFan(const std::vector<Vector2> &fan, Vector2 axis, Vector2 forward,
+                float shade_width, Color lit_color, Color shadow_color) {
+    Vector2 left = {forward.y, -forward.x};
+    auto shade = [&](size_t i) {
+        float u = Vector2DotProduct(fan[i] - axis, left) / shade_width;
+        return litColor(left, u, lit_color, shadow_color);
+    };
+    rlBegin(RL_TRIANGLES);
+    for (size_t i = 1; i + 1 < fan.size(); ++i) {
+        vertex(fan[0], shade(0));
+        vertex(fan[i], shade(i));
+        vertex(fan[i + 1], shade(i + 1));
+    }
+    rlEnd();
+}
+
 // Fin vertices 1 and the last lie on the body edge at the root's ends.
 void drawFinSeam(const std::vector<Vector2> &fin, Color color) {
     DrawLineEx(toPixels(fin[1]), toPixels(fin.back()),
                SHARK_SEAM_WIDTH / METERS_PER_PIXEL, color);
 }
 
-void drawShark(const SharkBody &body, Color color, Color marking_color) {
+void drawShark(const SharkBody &body, Color lit_color, Color shadow_color,
+               Color marking_color) {
     BodyShape shape = buildBodyShape(body.spine, SHARK_BODY.length);
-    drawSpineStrip({shape.left, shape.right}, color);
-    for (const std::vector<Vector2> &part : shape.rigid_parts) {
-        std::vector<Vector2> fan = toPixels(part);
-        DrawTriangleFan(fan.data(), (int)fan.size(), color);
+    for (int fin : {BodyShape::PECTORAL_LEFT, BodyShape::PECTORAL_RIGHT,
+                    BodyShape::PELVIC_LEFT, BodyShape::PELVIC_RIGHT}) {
+        std::vector<Vector2> fan = toPixels(shape.rigid_parts[fin]);
+        DrawTriangleFan(fan.data(), (int)fan.size(),
+                        flatLitColor(lit_color, shadow_color));
     }
+    const std::vector<Vector2> &head = shape.rigid_parts[BodyShape::CEPHALOFOIL];
+    Vector2 forward = Vector2Normalize(body.spine[0] - body.spine[1]);
+    HeadExtent head_extent = headExtent(head, forward);
+    SpineStrip outline = {shape.left, shape.right};
+    drawLitSpineStrip(
+        outline, bodyShadeWidths(outline, head_extent, SHARK_BODY.length),
+        lit_color, shadow_color);
+    drawLitFan(head, head[0], forward, head_extent.half_span, lit_color,
+               shadow_color);
+    for (const std::vector<Vector2> &eye : shape.eye_bumps)
+        drawLitFan(eye, head[0], forward, head_extent.half_span, lit_color,
+                   shadow_color);
     for (int fin : {BodyShape::PECTORAL_LEFT, BodyShape::PECTORAL_RIGHT,
                     BodyShape::PELVIC_LEFT, BodyShape::PELVIC_RIGHT})
         drawFinSeam(shape.rigid_parts[fin], marking_color);

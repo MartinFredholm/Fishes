@@ -61,6 +61,8 @@ struct BodyShape {
     std::vector<Vector2> right;
     std::vector<std::vector<Vector2>> rigid_parts;
     std::vector<SpineStrip> dorsal_fins;
+    // Fans like the rigid parts, drawn over the cephalofoil.
+    std::vector<std::vector<Vector2>> eye_bumps;
 };
 
 BodyShape buildBodyShape(const std::vector<Vector2> &spine, float length);
