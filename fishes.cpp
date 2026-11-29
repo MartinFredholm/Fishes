@@ -44,7 +44,10 @@ constexpr float FISH_FLEE_RANGE = 5.5f;
 constexpr float FISH_COMFORT_RANGE = 0.3f;
 
 constexpr float SHARK_LENGTH = 3.0f;
-constexpr Color SHARK_COLOR = {140, 128, 106, 255};
+constexpr Color SHARK_COLOR = {122, 128, 134, 255};
+constexpr Color SHARK_MARKING_COLOR = {78, 83, 89, 255};
+// In m.
+constexpr float SHARK_SEAM_WIDTH = 0.02f;
 
 constexpr float SHARK_HALF_SPAN_AT_PECTORAL_TIPS = 0.2f * SHARK_LENGTH;
 
@@ -214,7 +217,7 @@ BloodCloud spawnBloodCloud(Vector2 pos);
 void drawBody(const Kinematics &kin, float tail_phase, float length,
               float width, Color color);
 
-void drawShark(const SharkBody &body, Color color);
+void drawShark(const SharkBody &body, Color color, Color marking_color);
 
 void drawBloodCloud(const BloodCloud &cloud);
 
@@ -308,7 +311,7 @@ int main() {
         for (const BloodCloud &c : blood_clouds)
             drawBloodCloud(c);
         for (const Shark &s : sharks_new)
-            drawShark(s.body, SHARK_COLOR);
+            drawShark(s.body, SHARK_COLOR, SHARK_MARKING_COLOR);
         EndDrawing();
 
         std::swap(fish_old, fish_new);
@@ -399,22 +402,42 @@ void drawBody(const Kinematics &kin, float tail_phase, float length,
     DrawTriangleStrip(strip, 2 * FISH_OUTLINE_SIZE, color);
 }
 
-void drawShark(const SharkBody &body, Color color) {
-    BodyShape shape = buildBodyShape(body.spine, SHARK_BODY.length);
+std::vector<Vector2> toPixels(const std::vector<Vector2> &points) {
+    std::vector<Vector2> pixels;
+    pixels.reserve(points.size());
+    for (Vector2 p : points)
+        pixels.push_back(toPixels(p));
+    return pixels;
+}
+
+void drawSpineStrip(const SpineStrip &band, Color color) {
     std::vector<Vector2> strip;
-    strip.reserve(2 * shape.left.size());
-    for (size_t i = 0; i < shape.left.size(); ++i) {
-        strip.push_back(toPixels(shape.right[i]));
-        strip.push_back(toPixels(shape.left[i]));
+    strip.reserve(2 * band.left.size());
+    for (size_t i = 0; i < band.left.size(); ++i) {
+        strip.push_back(toPixels(band.right[i]));
+        strip.push_back(toPixels(band.left[i]));
     }
     DrawTriangleStrip(strip.data(), (int)strip.size(), color);
+}
+
+// Fin vertices 1 and the last lie on the body edge at the root's ends.
+void drawFinSeam(const std::vector<Vector2> &fin, Color color) {
+    DrawLineEx(toPixels(fin[1]), toPixels(fin.back()),
+               SHARK_SEAM_WIDTH / METERS_PER_PIXEL, color);
+}
+
+void drawShark(const SharkBody &body, Color color, Color marking_color) {
+    BodyShape shape = buildBodyShape(body.spine, SHARK_BODY.length);
+    drawSpineStrip({shape.left, shape.right}, color);
     for (const std::vector<Vector2> &part : shape.rigid_parts) {
-        std::vector<Vector2> fan;
-        fan.reserve(part.size());
-        for (Vector2 p : part)
-            fan.push_back(toPixels(p));
+        std::vector<Vector2> fan = toPixels(part);
         DrawTriangleFan(fan.data(), (int)fan.size(), color);
     }
+    for (int fin : {BodyShape::PECTORAL_LEFT, BodyShape::PECTORAL_RIGHT,
+                    BodyShape::PELVIC_LEFT, BodyShape::PELVIC_RIGHT})
+        drawFinSeam(shape.rigid_parts[fin], marking_color);
+    for (const SpineStrip &fin : shape.dorsal_fins)
+        drawSpineStrip(fin, marking_color);
 }
 
 void drawBloodCloud(const BloodCloud &cloud) {
