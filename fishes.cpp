@@ -44,8 +44,8 @@ constexpr float FISH_FLEE_RANGE = 5.5f;
 constexpr float FISH_COMFORT_RANGE = 0.3f;
 
 constexpr float SHARK_LENGTH = 3.0f;
-constexpr Color SHARK_COLOR = {122, 128, 134, 255};
-constexpr Color SHARK_MARKING_COLOR = {78, 83, 89, 255};
+constexpr Color SHARK_COLOR = {78, 82, 86, 255};
+constexpr Color SHARK_MARKING_COLOR = {50, 53, 57, 255};
 // In m.
 constexpr float SHARK_SEAM_WIDTH = 0.02f;
 
@@ -95,7 +95,7 @@ constexpr float BLOOD_SPREAD = 0.35f;
 constexpr float BLOOD_PUFF_RADIUS_START = 0.06f;
 constexpr float BLOOD_PUFF_RADIUS_END = 0.3f;
 
-constexpr Color SAND_COLOR = {16, 22, 30, 255};
+constexpr Color SAND_COLOR = {12, 16, 22, 255};
 // In m.
 constexpr float SAND_RIPPLE_WAVELENGTH = 0.45f;
 // Direction the ripples advance in, from the +x axis toward +y (screen down).
@@ -118,11 +118,11 @@ constexpr float SAND_MOTTLE_SCALE = 4.0f;
 
 // Caustics: light focused by the surface waves into a moving net of lines.
 // In m.
-constexpr float CAUSTIC_CELL_SIZE = 1.0f;
+constexpr float CAUSTIC_CELL_SIZE = 2.0f;
 // In rad/s.
-constexpr float CAUSTIC_DRIFT = 0.15f;
-// Light added on top of the sand, as a fraction of full white.
-constexpr float CAUSTIC_STRENGTH = 0.015f;
+constexpr float CAUSTIC_DRIFT = 0.25f;
+// Light added on top of the sharks, as a fraction of full white.
+constexpr float CAUSTIC_STRENGTH = 0.045f;
 constexpr Color CAUSTIC_COLOR = {200, 225, 255, 255};
 
 constexpr float SPAWN_MARGIN = 1.0f;
@@ -270,7 +270,9 @@ Seabed loadSeabed();
 
 void unloadSeabed(const Seabed &seabed);
 
-void drawSeabed(const Seabed &seabed, float time);
+void drawSeabed(const Seabed &seabed);
+
+void beginCausticLight(const Seabed &seabed, float time);
 
 float randomUniform(float lo, float hi) {
     constexpr int RESOLUTION = 1 << 20;
@@ -356,15 +358,17 @@ int main() {
 
         BeginDrawing();
         ClearBackground(BLACK);
-        drawSeabed(seabed, (float)GetTime());
+        drawSeabed(seabed);
         for (const Fish &f : fish_new)
             if (!f.dead) {
                 drawBody(f.kin, f.tail_phase, FISH_LENGTH, FISH_WIDTH, f.color);
             }
         for (const BloodCloud &c : blood_clouds)
             drawBloodCloud(c);
+        beginCausticLight(seabed, (float)GetTime());
         for (const Shark &s : sharks_new)
             drawShark(s.body, SHARK_COLOR, SHARK_MARKING_COLOR);
+        EndShaderMode();
         EndDrawing();
 
         std::swap(fish_old, fish_new);
@@ -465,12 +469,10 @@ Texture2D makeSandTexture(int width, int height) {
 // cell points are equidistant).
 constexpr const char *CAUSTICS_SHADER = R"(
 #version 330
-in vec2 fragTexCoord;
 in vec4 fragColor;
-uniform sampler2D texture0;
-uniform vec4 colDiffuse;
 uniform float time;
 uniform vec2 worldSize;
+uniform vec2 renderSize;
 uniform float cellSize;
 uniform float drift;
 uniform float strength;
@@ -509,14 +511,14 @@ float lines(float edge) {
 }
 
 void main() {
-    vec2 p = fragTexCoord * worldSize / cellSize;
+    vec2 screen = vec2(gl_FragCoord.x, renderSize.y - gl_FragCoord.y) / renderSize;
+    vec2 p = screen * worldSize / cellSize;
     float phase = time * drift;
     vec2 warp = 0.35 * vec2(sin(0.7 * p.y + phase), cos(0.6 * p.x - 0.8 * phase)) +
                 0.18 * vec2(sin(2.3 * p.y - 1.4 * phase), cos(2.1 * p.x + 1.2 * phase)) +
                 0.08 * vec2(sin(4.7 * p.y + 0.9 * phase), cos(5.1 * p.x - 1.7 * phase));
     float light = lines(edgeDistance(p + warp, phase));
-    vec4 sand = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
-    finalColor = vec4(sand.rgb + strength * light * lightColor, 1.0);
+    finalColor = vec4(fragColor.rgb + strength * light * lightColor, fragColor.a);
 }
 )";
 
@@ -526,6 +528,7 @@ Seabed loadSeabed() {
     seabed.caustics = LoadShaderFromMemory(nullptr, CAUSTICS_SHADER);
     seabed.time_loc = GetShaderLocation(seabed.caustics, "time");
     Vector2 world_size = {WORLD_WIDTH, WORLD_HEIGHT};
+    Vector2 render_size = {(float)GetRenderWidth(), (float)GetRenderHeight()};
     Vector3 light_color = {CAUSTIC_COLOR.r / 255.0f, CAUSTIC_COLOR.g / 255.0f,
                            CAUSTIC_COLOR.b / 255.0f};
     auto set = [&](const char *name, const void *value, int type) {
@@ -533,6 +536,7 @@ Seabed loadSeabed() {
                        GetShaderLocation(seabed.caustics, name), value, type);
     };
     set("worldSize", &world_size, SHADER_UNIFORM_VEC2);
+    set("renderSize", &render_size, SHADER_UNIFORM_VEC2);
     set("cellSize", &CAUSTIC_CELL_SIZE, SHADER_UNIFORM_FLOAT);
     set("drift", &CAUSTIC_DRIFT, SHADER_UNIFORM_FLOAT);
     set("strength", &CAUSTIC_STRENGTH, SHADER_UNIFORM_FLOAT);
@@ -545,15 +549,21 @@ void unloadSeabed(const Seabed &seabed) {
     UnloadTexture(seabed.sand);
 }
 
-void drawSeabed(const Seabed &seabed, float time) {
+void drawFullScreen(const Texture2D &texture) {
+    DrawTexturePro(texture,
+                   {0, 0, (float)texture.width, (float)texture.height},
+                   {0, 0, (float)WINDOW_WIDTH, (float)WINDOW_HEIGHT}, {0, 0},
+                   0.0f, WHITE);
+}
+
+void drawSeabed(const Seabed &seabed) { drawFullScreen(seabed.sand); }
+
+// Shapes drawn until EndShaderMode() get the caustic light added to their
+// colour; the shader ignores textures, so use it for untextured shapes only.
+void beginCausticLight(const Seabed &seabed, float time) {
     SetShaderValue(seabed.caustics, seabed.time_loc, &time,
                    SHADER_UNIFORM_FLOAT);
     BeginShaderMode(seabed.caustics);
-    DrawTexturePro(seabed.sand,
-                   {0, 0, (float)seabed.sand.width, (float)seabed.sand.height},
-                   {0, 0, (float)WINDOW_WIDTH, (float)WINDOW_HEIGHT}, {0, 0},
-                   0.0f, WHITE);
-    EndShaderMode();
 }
 
 BloodCloud spawnBloodCloud(Vector2 pos) {
