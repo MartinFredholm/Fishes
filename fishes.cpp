@@ -24,10 +24,11 @@ constexpr float FISH_VALUE_MIN = 0.7f;
 constexpr float FISH_VALUE_MAX = 0.95f;
 
 // Tail wave h(s) = A·L·s²·sin(k·s − phase), s from 0 at the nose to 1 at the
-// tail tip. A, k and St as for the shark body wave.
+// tail tip. A and k as for the shark body wave. The tail-beat rate is the
+// Strouhal number St = f·(2·A·L)/v, dimensionless.
 constexpr float FISH_WAVE_AMPLITUDE = 0.1f;
 constexpr float FISH_WAVE_NUMBER = 5.3f;
-constexpr float FISH_STROUHAL = 0.3f;
+constexpr float FISH_TAIL_BEAT_RATE = 0.2f;
 
 constexpr MotionParams FISH_MOTION = {.v_min = 0.4f,
                                       .v_cruise = 0.6f,
@@ -410,7 +411,7 @@ std::vector<Vector2> killFish(std::vector<Shark> &sharks,
 
 float advanceTailPhase(float phase, float v, float dt) {
     float omega =
-        2 * PI * FISH_STROUHAL * v / (2 * FISH_WAVE_AMPLITUDE * FISH_LENGTH);
+        2 * PI * FISH_TAIL_BEAT_RATE * v / (2 * FISH_WAVE_AMPLITUDE * FISH_LENGTH);
     return std::fmod(phase + omega * dt, 2 * PI);
 }
 
