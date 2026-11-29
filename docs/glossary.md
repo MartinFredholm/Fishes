@@ -13,7 +13,7 @@ _Not to be confused with_: fish.
 **Nose**: For a shark, `kin.pos`. It is the point the dynamics integrate and where the spine starts (s = 0). Eating and targeting measure from it. A shark's separation from other sharks measures from its own nose to their body lines. The drawn nose sways around it by the body wave.
 _Not to be confused with_: body centre, which is what `kin.pos` means for fish.
 
-**Wall clearance**: `MotionParams::wall_clearance`, in meters. It moves the walls inward for one entity, in the wall repulsion and in the safety filter. Shark: `SHARK_HALF_SPAN_AT_PECTORAL_TIPS` (0.6 m), so the drawn body stays inside the window. Fish: 0. It is applied around `kin.pos`.
+**Wall clearance**: `MotionParams::wall_clearance`, in meters. It moves the walls inward for one entity, in the wall repulsion, the flee wall fade and the safety filter. Shark: `SHARK_HALF_SPAN_AT_PECTORAL_TIPS` (0.6 m), so the drawn body stays inside the window. Fish: 0. It is applied around `kin.pos`.
 _Not to be confused with_: `WALL_BUFFER_DIST`, the distance at which wall repulsion starts.
 
 ## Shark body

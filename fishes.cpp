@@ -466,6 +466,15 @@ Vector2 wallRepulsion(Vector2 pos, float clearance) {
                 wallRamp(WORLD_HEIGHT - pos.y - clearance)};
 }
 
+Vector2 fadeTowardWalls(Vector2 a, Vector2 pos, float clearance) {
+    float toward_x_wall = (a.x < 0) ? wallRamp(pos.x - clearance)
+                                    : wallRamp(WORLD_WIDTH - pos.x - clearance);
+    float toward_y_wall = (a.y < 0)
+                              ? wallRamp(pos.y - clearance)
+                              : wallRamp(WORLD_HEIGHT - pos.y - clearance);
+    return {a.x * (1.0f - toward_x_wall), a.y * (1.0f - toward_y_wall)};
+}
+
 Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
                       const std::vector<Fish> &fish, const Grid &grid) {
     const Kinematics &self = sharks[i].kin;
@@ -583,7 +592,9 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
 
     Vector2 a_des = W_WALLS * a_walls + a_align / T_ALIGN +
                     a_cruise / T_CRUISE + W_COHERENCE * a_coh +
-                    W_FISH_SEPARATION * a_sep + W_FLEE * Vector2Normalize(a_flee);
+                    W_FISH_SEPARATION * a_sep +
+                    W_FLEE * fadeTowardWalls(Vector2Normalize(a_flee), self.pos,
+                                             params.wall_clearance);
     return a_des;
 }
 Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
