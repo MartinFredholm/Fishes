@@ -80,6 +80,21 @@ struct FinShape {
 constexpr FinShape PECTORAL_FIN = {0.26f, 0.32f, 0.38f, 0.14f};
 constexpr FinShape PELVIC_FIN = {0.54f, 0.57f, 0.60f, 0.04f};
 
+struct DorsalFinShape {
+    float base_s;
+    float free_tip_s;
+    float base_half_thickness;
+};
+
+constexpr DorsalFinShape FIRST_DORSAL_FIN = {0.30f, 0.47f, 0.007f};
+constexpr DorsalFinShape SECOND_DORSAL_FIN = {0.67f, 0.75f, 0.004f};
+
+// Thickest just behind the leading edge; u runs from the leading edge (0) to
+// the free rear tip (1).
+constexpr std::array<Knot, 5> DORSAL_THICKNESS_OVER_BASE = {
+    {{0.0f, 0.0f}, {0.1f, 1.0f}, {0.35f, 0.8f}, {0.7f, 0.35f}, {1.0f, 0.0f}}};
+constexpr int DORSAL_FIN_SAMPLES = 12;
+
 Vector2 pointAtArc(const std::vector<PathPoint> &path, int &search_from,
                    float arc) {
     while (search_from > 0 && path[search_from - 1].arc > arc)
@@ -267,6 +282,22 @@ std::vector<Vector2> placePart(const std::vector<Vector2> &spine, float s,
     return part;
 }
 
+SpineStrip placeDorsalFin(const std::vector<Vector2> &spine,
+                          const DorsalFinShape &fin, float length) {
+    SpineStrip strip;
+    for (int i = 0; i < DORSAL_FIN_SAMPLES; ++i) {
+        float u = (float)i / (DORSAL_FIN_SAMPLES - 1);
+        SpineFrame frame =
+            spineFrameAt(spine, fin.base_s + u * (fin.free_tip_s - fin.base_s));
+        Vector2 left = {-frame.back.y, frame.back.x};
+        float half_thickness = fin.base_half_thickness * length *
+                               interpolateSmooth(DORSAL_THICKNESS_OVER_BASE, u);
+        strip.left.push_back(frame.origin + left * half_thickness);
+        strip.right.push_back(frame.origin - left * half_thickness);
+    }
+    return strip;
+}
+
 // The lag keeps the beat from collapsing as fast as the tail sweeps when the
 // yaw rate rises, and from flicking back where an S-turn's yaw rate crosses
 // zero. The exponential form is exact for any dt.
@@ -391,5 +422,7 @@ BodyShape buildBodyShape(const std::vector<Vector2> &spine, float length) {
         placePart(spine, PELVIC_FIN.root_s, pelvic, length);
     shape.rigid_parts[BodyShape::PELVIC_RIGHT] =
         placePart(spine, PELVIC_FIN.root_s, mirrored(pelvic), length);
+    for (const DorsalFinShape &fin : {FIRST_DORSAL_FIN, SECOND_DORSAL_FIN})
+        shape.dorsal_fins.push_back(placeDorsalFin(spine, fin, length));
     return shape;
 }

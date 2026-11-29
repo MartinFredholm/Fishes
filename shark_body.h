@@ -40,6 +40,12 @@ SharkBody updateSharkBody(const SharkBody &body, const Kinematics &kin,
 
 Vector2 nearestPointOnBodyLine(Vector2 p, const std::vector<Vector2> &body_line);
 
+// Paired points across a band that follows the spine, nose to tail.
+struct SpineStrip {
+    std::vector<Vector2> left;
+    std::vector<Vector2> right;
+};
+
 // left is screen-left of the swimming direction (y down). Each rigid part is a
 // triangle fan around its first vertex, the attachment point on the spine,
 // wound like the outline strip (right, left, next right).
@@ -56,6 +62,8 @@ struct BodyShape {
     std::vector<Vector2> left;
     std::vector<Vector2> right;
     std::vector<std::vector<Vector2>> rigid_parts;
+    // Seen from above, edge-on, drawn over the body.
+    std::vector<SpineStrip> dorsal_fins;
 };
 
 BodyShape buildBodyShape(const std::vector<Vector2> &spine, float length);
