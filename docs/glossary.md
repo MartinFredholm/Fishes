@@ -18,7 +18,7 @@ _Not to be confused with_: `WALL_BUFFER_DIST`, the distance at which wall repuls
 
 **Flee**: A fish's steering term away from the sharks' body lines within `FISH_FLEE_RANGE`. Its direction comes from all sharks in range. Its strength is always `W_FLEE`, whatever the distance.
 
-**Flee wall fade**: Near a wall, the part of the flee that points into the wall fades, each axis on its own. It uses the wall repulsion's ramp: no fade at `WALL_BUFFER_DIST` from the wall, fully gone at the wall. The part along the wall stays, so cornered fish run along the wall instead of into it.
+**Flee wall fade**: Near a wall, the part of the flee that points into the wall fades, each axis on its own. It uses the wall repulsion's ramp: no fade at `WALL_BUFFER_DIST` from the wall, fully gone at the wall. The part along the wall stays, and the flee is normalised after the fade, so it keeps its full strength and cornered fish run along the wall instead of into it.
 _Not to be confused with_: wall repulsion, which pushes away from the wall and does not depend on the sharks.
 
 ## Shark body
