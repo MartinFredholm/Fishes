@@ -65,6 +65,8 @@ constexpr MotionParams SHARK_MOTION = {.v_min = 0.8f,
 constexpr float SHARK_TURN_RADIUS_AT_V_MAX =
     SHARK_MOTION.v_max / SHARK_MOTION.r_max;
 constexpr float FISH_ESCAPE_RANGE = SHARK_TURN_RADIUS_AT_V_MAX;
+// Angle between the shark's heading and a close fish's escape direction.
+constexpr float FISH_BREAK_ANGLE = 70.0f * DEG2RAD;
 
 constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .node_count = 24,
@@ -97,6 +99,7 @@ constexpr float SPAWN_MARGIN = 1.0f;
 constexpr float MAX_DT = 1.0f / 30.0f;
 
 constexpr float WALL_BUFFER_DIST = 3.0f;
+constexpr float SHARK_WALL_BUFFER_DIST = 1.5f;
 constexpr float SAFETY_MARGIN = 0.1f;
 // W_COHERENCE is in 1/s^2; the other W_ weights are in m/s^2.
 constexpr float W_WALLS = 5.0f;
@@ -459,15 +462,16 @@ void drawBloodCloud(const BloodCloud &cloud) {
     }
 }
 
-inline float wallRamp(float d) {
-    return Clamp(1.0f - d / WALL_BUFFER_DIST, 0.0f, 1.0f);
+inline float wallRamp(float d, float buffer = WALL_BUFFER_DIST) {
+    return Clamp(1.0f - d / buffer, 0.0f, 1.0f);
 }
 
-Vector2 wallRepulsion(Vector2 pos, float clearance) {
-    return {wallRamp(pos.x - clearance) -
-                wallRamp(WORLD_WIDTH - pos.x - clearance),
-            wallRamp(pos.y - clearance) -
-                wallRamp(WORLD_HEIGHT - pos.y - clearance)};
+Vector2 wallRepulsion(Vector2 pos, float clearance,
+                      float buffer = WALL_BUFFER_DIST) {
+    return {wallRamp(pos.x - clearance, buffer) -
+                wallRamp(WORLD_WIDTH - pos.x - clearance, buffer),
+            wallRamp(pos.y - clearance, buffer) -
+                wallRamp(WORLD_HEIGHT - pos.y - clearance, buffer)};
 }
 
 Vector2 fadeTowardWalls(Vector2 a, Vector2 pos, float clearance) {
@@ -488,8 +492,10 @@ Vector2 escapeDirection(Vector2 away, float distance, Vector2 fish_pos,
     float side =
         Vector2DotProduct(fish_pos - shark.pos, shark_left) >= 0.0f ? 1.0f
                                                                     : -1.0f;
+    Vector2 break_direction = shark.heading * std::cos(FISH_BREAK_ANGLE) +
+                              shark_left * (side * std::sin(FISH_BREAK_ANGLE));
     return Vector2Normalize(
-        Vector2Lerp(away, shark_left * side, ahead_of_shark * closeness));
+        Vector2Lerp(away, break_direction, ahead_of_shark * closeness));
 }
 
 Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
@@ -544,7 +550,8 @@ Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
         }
     }
 
-    Vector2 a_walls = wallRepulsion(self.kin.pos, params.wall_clearance);
+    Vector2 a_walls = wallRepulsion(self.kin.pos, params.wall_clearance,
+                                    SHARK_WALL_BUFFER_DIST);
 
     Vector2 a_cruise = self.kin.heading * (params.v_cruise - self.kin.v);
 
