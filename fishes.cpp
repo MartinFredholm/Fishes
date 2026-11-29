@@ -62,6 +62,10 @@ constexpr MotionParams SHARK_MOTION = {.v_min = 0.8f,
                                        .wall_clearance =
                                            SHARK_HALF_SPAN_AT_PECTORAL_TIPS};
 
+constexpr float SHARK_TURN_RADIUS_AT_V_MAX =
+    SHARK_MOTION.v_max / SHARK_MOTION.r_max;
+constexpr float FISH_ESCAPE_RANGE = SHARK_TURN_RADIUS_AT_V_MAX;
+
 constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .node_count = 24,
                                    .wave_amplitude = 0.1f,
@@ -475,6 +479,19 @@ Vector2 fadeTowardWalls(Vector2 a, Vector2 pos, float clearance) {
     return {a.x * (1.0f - toward_x_wall), a.y * (1.0f - toward_y_wall)};
 }
 
+Vector2 escapeDirection(Vector2 away, float distance, Vector2 fish_pos,
+                        const Kinematics &shark) {
+    float ahead_of_shark =
+        std::max(Vector2DotProduct(away, shark.heading), 0.0f);
+    float closeness = Clamp(1.0f - distance / FISH_ESCAPE_RANGE, 0.0f, 1.0f);
+    Vector2 shark_left = {shark.heading.y, -shark.heading.x};
+    float side =
+        Vector2DotProduct(fish_pos - shark.pos, shark_left) >= 0.0f ? 1.0f
+                                                                    : -1.0f;
+    return Vector2Normalize(
+        Vector2Lerp(away, shark_left * side, ahead_of_shark * closeness));
+}
+
 Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
                       const std::vector<Fish> &fish, const Grid &grid) {
     const Kinematics &self = sharks[i].kin;
@@ -587,7 +604,9 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
         if (distance > (FISH_FLEE_RANGE) || distance < 1e-6f) {
             continue;
         }
-        a_flee -= relative_pos * (1.0f - distance / FISH_FLEE_RANGE) / distance;
+        Vector2 away = relative_pos / -distance;
+        a_flee += escapeDirection(away, distance, self.pos, s.kin) *
+                  (1.0f - distance / FISH_FLEE_RANGE);
     }
 
     Vector2 a_des = W_WALLS * a_walls + a_align / T_ALIGN +
