@@ -40,6 +40,13 @@ SimulationState spawnSimulation(World world, int fish_count, int shark_count,
     return state;
 }
 
+void resizeWorld(SimulationState &state, World world,
+                 const ParameterSet &params, float grid_cell_size) {
+    keepInside(world, state.fish, state.sharks, params.fish_motion,
+               params.shark_motion);
+    state.grid = Grid(world, grid_cell_size);
+}
+
 static void simulate(SimulationState &state, const ParameterSet &params,
                      World world, float dt) {
     const std::vector<Fish> &fish_old = state.fish;

@@ -19,6 +19,9 @@ SimulationState spawnSimulation(World world, int fish_count, int shark_count,
                                 const ParameterSet &params, float spawn_margin,
                                 float grid_cell_size);
 
+void resizeWorld(SimulationState &state, World world,
+                 const ParameterSet &params, float grid_cell_size);
+
 void stepFrame(SimulationState &state, const ParameterSet &params,
                World world, const ViewParams &view, const Seabed &seabed,
                float dt);

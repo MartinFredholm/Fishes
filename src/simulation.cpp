@@ -299,3 +299,30 @@ Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
                     params.w_chase * self.hunger.value * a_chase;
     return a_des;
 }
+
+static Vector2 offsetInside(Vector2 pos, float clearance, World world) {
+    Vector2 inside = {
+        std::clamp(pos.x, clearance, world.width - clearance),
+        std::clamp(pos.y, clearance, world.height - clearance)};
+    return inside - pos;
+}
+
+static void translateShark(Shark &shark, Vector2 offset) {
+    shark.kin.pos += offset;
+    for (PathPoint &p : shark.body.path)
+        p.pos += offset;
+    for (Vector2 &p : shark.body.spine)
+        p += offset;
+    for (Vector2 &p : shark.body.body_line)
+        p += offset;
+}
+
+void keepInside(World world, std::vector<Fish> &fish,
+                std::vector<Shark> &sharks, const MotionParams &fish_motion,
+                const MotionParams &shark_motion) {
+    for (Fish &f : fish)
+        f.kin.pos += offsetInside(f.kin.pos, fish_motion.wall_clearance, world);
+    for (Shark &s : sharks)
+        translateShark(
+            s, offsetInside(s.kin.pos, shark_motion.wall_clearance, world));
+}
