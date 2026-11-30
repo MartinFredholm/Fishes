@@ -75,3 +75,68 @@ std::vector<Vector2> killFish(std::vector<Shark> &sharks,
     }
     return killed;
 }
+
+Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
+                     const MotionParams &params) {
+    Vector2 v_des = kin.v * kin.heading + a_des_world * params.tau;
+
+    float phi_des = std::atan2(-v_des.y, v_des.x);
+    float e_phi = Wrap(phi_des - kin.phi, -PI, PI);
+
+    float r_cmd = Clamp(params.K_phi * e_phi, -params.r_max, params.r_max);
+    float v_cmd =
+        Clamp(std::hypot(v_des.x, v_des.y), params.v_min, params.v_max);
+    return {v_cmd, r_cmd};
+}
+
+namespace {
+
+float circleClearance(Vector2 c, float R, float wall_clearance, World world) {
+    return std::min({c.x - R, world.width - c.x - R, c.y - R,
+                     world.height - c.y - R}) -
+           wall_clearance;
+}
+
+Vector2 nearWallNormal(Vector2 p, float clearance, float wall_buffer_dist,
+                       World world) {
+    float buffer = wall_buffer_dist + clearance;
+    Vector2 n{0, 0};
+    if (p.x < buffer)
+        n.x += 1;
+    if (p.x > world.width - buffer)
+        n.x -= 1;
+    if (p.y < buffer)
+        n.y += 1;
+    if (p.y > world.height - buffer)
+        n.y -= 1;
+    return n;
+}
+
+} // namespace
+
+Commands safetyFilter(Commands cmd, const Kinematics &kin,
+                      const MotionParams &motion, const SafetyParams &safety,
+                      World world) {
+    Vector2 fwd = kin.heading;
+    Vector2 left = {fwd.y, -fwd.x};
+    float R = kin.v / motion.r_max;
+    float margin = kin.v * motion.T_r + safety.safety_margin;
+
+    float clearPos = circleClearance(kin.pos + left * R, R,
+                                     motion.wall_clearance, world);
+    float clearNeg = circleClearance(kin.pos - left * R, R,
+                                     motion.wall_clearance, world);
+
+    Vector2 n = nearWallNormal(kin.pos, motion.wall_clearance,
+                               safety.wall_buffer_dist, world);
+    bool heading_out = Vector2DotProduct(fwd, n) > 0.0f;
+    if (heading_out || std::max(clearPos, clearNeg) >= margin)
+        return cmd;
+    float turn;
+    if (std::abs(clearPos - clearNeg) < CLEARANCE_TIE)
+        turn = (kin.r >= 0.0f) ? 1.0f : -1.0f;
+    else
+        turn = (clearPos > clearNeg) ? 1.0f : -1.0f;
+
+    return {std::min(cmd.v_cmd, motion.v_cruise), turn * motion.r_max};
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kinematics.h"
+#include "motion.h"
 #include "raylib.h"
 #include "shark_body.h"
 #include "world.h"
@@ -32,6 +33,11 @@ struct HuntingParams {
     float eat_distance;      // [m]
     float eat_duration;      // [s]
     float eat_heading_angle; // [rad]
+};
+
+struct SafetyParams {
+    float wall_buffer_dist; // [m]
+    float safety_margin;    // [m]
 };
 
 struct Shark {
@@ -85,3 +91,10 @@ Hunger sharkUpdateHunger(const Shark &shark, const HuntingParams &params,
 std::vector<Vector2> killFish(std::vector<Shark> &sharks,
                               std::vector<Fish> &fish,
                               const HuntingParams &params);
+
+Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
+                     const MotionParams &params);
+
+Commands safetyFilter(Commands cmd, const Kinematics &kin,
+                      const MotionParams &motion, const SafetyParams &safety,
+                      World world);
