@@ -104,6 +104,7 @@ function(fishes_add_architecture arch cpu_flags)
 endfunction()
 
 fishes_add_architecture(arm64 -mcpu=apple-m1)
+fishes_add_architecture(x86_64 -march=ivybridge)
 
 set(app ${CMAKE_BINARY_DIR}/Fishes.app)
 set(zip ${CMAKE_BINARY_DIR}/Fishes-${FISHES_VERSION}.zip)
@@ -121,6 +122,20 @@ add_custom_target(fishes_app ALL
     VERBATIM)
 foreach(arch IN LISTS fishes_architectures)
     add_dependencies(fishes_app fishes_${arch})
+endforeach()
+
+set(test_commands)
+foreach(arch IN LISTS fishes_architectures)
+    list(APPEND test_commands
+        COMMAND ${CMAKE_COMMAND} -E echo "Tests for ${arch}"
+        COMMAND arch -${arch} ${CMAKE_BINARY_DIR}/${arch}/shark_body_tests)
+endforeach()
+add_custom_target(distribution_tests
+    ${test_commands}
+    USES_TERMINAL
+    VERBATIM)
+foreach(arch IN LISTS fishes_architectures)
+    add_dependencies(distribution_tests fishes_${arch})
 endforeach()
 
 add_custom_target(distribution_check

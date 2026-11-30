@@ -26,6 +26,8 @@ expected_bundle_files=(
     Contents/_CodeSignature/CodeResources
 )
 linked_archives=(libraylib.a libomp.a)
+expected_architectures="arm64 x86_64"
+native_cpu_flags='-mcpu=native|-march=native'
 
 failures=0
 
@@ -90,6 +92,58 @@ minimums_satisfy() {
             bad=1
         }
     done <<<"$lines"
+    return $bad
+}
+
+expected_cpu_flag() {
+    case $1 in
+    arm64) echo -mcpu=apple-m1 ;;
+    x86_64) echo -march=ivybridge ;;
+    *) return 1 ;;
+    esac
+}
+
+executable_has_expected_architectures() {
+    local actual
+    actual=$(lipo -archs "$executable") || return 1
+    actual=$(tr ' ' '\n' <<<"$actual" | sort | xargs)
+    [ "$actual" = "$expected_architectures" ] || {
+        echo "architectures: $actual, expected: $expected_architectures"
+        return 1
+    }
+}
+
+compiles_without_native_cpu_flags() {
+    local arch commands bad=0
+    for arch in "${archs[@]}"; do
+        commands=$dist_dir/$arch/compile_commands.json
+        [ -f "$commands" ] || {
+            echo "no $commands"
+            bad=1
+            continue
+        }
+        if grep -E -- "$native_cpu_flags" "$commands"; then
+            bad=1
+        fi
+    done
+    return $bad
+}
+
+compiles_with_architecture_cpu_flag() {
+    local arch commands expected cpu_flags bad=0
+    for arch in "${archs[@]}"; do
+        commands=$dist_dir/$arch/compile_commands.json
+        expected=$(expected_cpu_flag "$arch") || {
+            echo "no expected CPU flag for $arch"
+            bad=1
+            continue
+        }
+        cpu_flags=$(grep -oE -- '-m(cpu|arch)=[^ "]+' "$commands" | sort -u)
+        [ "$cpu_flags" = "$expected" ] || {
+            echo "$arch compiles with: $(xargs <<<"$cpu_flags"), expected: $expected"
+            bad=1
+        }
+    done
     return $bad
 }
 
@@ -192,9 +246,12 @@ head_tags_match_version() {
     return $bad
 }
 
+check "R1  executable holds exactly $expected_architectures" executable_has_expected_architectures
 check "R2  executable declares minimum macOS $minimum_macos" executable_minimum_is_floor
 check "R2  raylib and libomp objects declare minimum macOS <= $minimum_macos" archives_minimum_within_floor
 check "R3  executable links only /usr/lib and /System/Library" links_only_system_libraries
+check "R4  no compile command uses $native_cpu_flags" compiles_without_native_cpu_flags
+check "R4  each architecture compiles with its CPU baseline" compiles_with_architecture_cpu_flag
 check "R8  CFBundleName" plist_value_is CFBundleName Fishes
 check "R8  CFBundleDisplayName" plist_value_is CFBundleDisplayName Fishes
 check "R8  CFBundleIdentifier" plist_value_is CFBundleIdentifier "$bundle_identifier"
