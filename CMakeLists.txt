@@ -93,6 +93,10 @@ add_executable(fishes src/main.cpp)
 target_compile_options(fishes PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
 target_link_libraries(fishes app)
 
+add_executable(frame_probe src/frame_probe.cpp)
+target_compile_options(frame_probe PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+target_link_libraries(frame_probe app)
+
 enable_testing()
 
 add_executable(

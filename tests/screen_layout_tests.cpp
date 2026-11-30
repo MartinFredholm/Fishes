@@ -155,3 +155,21 @@ TEST_CASE("the world for a window is the window size times the scale") {
     CHECK(world.width == doctest::Approx(800.0f * SCALE));
     CHECK(world.height == doctest::Approx(450.0f * SCALE));
 }
+
+TEST_CASE("the layout for reaching the fish cap reaches it on any screen and "
+          "keeps the fish density, cap and shark ratio") {
+    for (float area_factor : {0.01f, 0.5f, 1.0f, 4.0f})
+        for (float aspect : {ASPECT, 21.0f / 9.0f, 3.0f / 4.0f}) {
+            CAPTURE(area_factor);
+            CAPTURE(aspect);
+            Screen screen =
+                screenOfArea(area_factor * capPointArea(LAYOUT), aspect);
+            LayoutParams reaching =
+                layoutReachingFishCap(screen.width, screen.height, LAYOUT);
+
+            CHECK(layoutOf(screen, reaching).fish_count == LAYOUT.fish_cap);
+            CHECK(reaching.fish_density == LAYOUT.fish_density);
+            CHECK(reaching.fish_cap == LAYOUT.fish_cap);
+            CHECK(reaching.shark_ratio == LAYOUT.shark_ratio);
+        }
+}
