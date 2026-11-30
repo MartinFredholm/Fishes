@@ -1,150 +1,17 @@
 #include "config.h"
+#include "drawing.h"
 #include "kinematics.h"
 #include "motion.h"
 #include "raylib.h"
-#include "raymath.h"
-#include "rlgl.h"
 #include "shark_avoidance.h"
 #include "shark_body.h"
 #include "simulation.h"
 #include <algorithm>
-#include <array>
-#include <cmath>
 #include <vector>
 
-constexpr int N_FISH = 4000;
-constexpr int N_SHARKS = 2;
-
-constexpr float FISH_WIDTH = 0.05f;
-constexpr float FISH_LENGTH = 0.25f;
-
-constexpr float FISH_HUE = 210.0f;       // [deg]
-constexpr float FISH_HUE_JITTER = 10.0f; // [deg]
-constexpr float FISH_SATURATION_MIN = 0.75f;
-constexpr float FISH_SATURATION_MAX = 1.0f;
-constexpr float FISH_VALUE_MIN = 0.7f;
-constexpr float FISH_VALUE_MAX = 0.95f;
-
-// Tail wave h(s) = A·L·s²·sin(k·s − phase), s from 0 at the nose to 1 at the
-// tail tip. A and k as for the shark body wave. The tail-beat rate is the
-// Strouhal number St = f·(2·A·L)/v, dimensionless.
-constexpr float FISH_WAVE_AMPLITUDE = 0.1f;
-constexpr float FISH_WAVE_NUMBER = 5.3f;
-constexpr float FISH_TAIL_BEAT_RATE = 0.2f;
-
-constexpr MotionParams FISH_MOTION = {.v_min = 0.4f,
-                                      .v_cruise = 0.6f,
-                                      .v_max = 1.5f,
-                                      .r_max = 6.0f,
-                                      .T_v = 0.12f,
-                                      .T_r = 0.08f,
-                                      .K_phi = 5.0f,
-                                      .tau = 0.3f,
-                                      .wall_clearance = 0.0f};
-
-constexpr Color SHARK_COLOR = {76, 77, 78, 255};
-constexpr Color SHARK_SHADOW_COLOR = {48, 49, 50, 255};
-constexpr Color SHARK_MARKING_COLOR = {40, 41, 42, 255};
-constexpr float SHARK_SEAM_WIDTH = 0.02f; // [m]
-constexpr float SHARK_HEAD_SHADE_BLEND = 0.15f * SHARK_LENGTH; // [m]
-// Toward the light; x right and y down on screen, z toward the viewer.
-constexpr Vector3 SHARK_LIGHT_DIRECTION = {0.5f, -0.3f, 0.8f};
-constexpr int SHARK_SHADE_STEPS_PER_SIDE = 6;
-
-constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
-                                   .node_count = 24,
-                                   .wave_amplitude = 0.1f,
-                                   .wave_number = 5.3f,
-                                   .strouhal = 0.3f,
-                                   .length_passes = 1,
-                                   .front_stiff_s = 0.35f,
-                                   .glide_full_yaw_rate = 0.8f,
-                                   .glide_time_constant = 1.0f};
-
-constexpr int BLOOD_PUFFS = 10;
-constexpr Color BLOOD_COLOR = {190, 15, 25, 255};
-constexpr float BLOOD_PUFF_ALPHA = 0.25f;
-constexpr float BLOOD_LIFETIME = 4.0f;           // [s]
-constexpr float BLOOD_SPREAD_TIME = 1.0f;        // [s]
-constexpr float BLOOD_SPREAD = 0.35f;            // [m]
-constexpr float BLOOD_PUFF_RADIUS_START = 0.06f; // [m]
-constexpr float BLOOD_PUFF_RADIUS_END = 0.3f;    // [m]
-
-constexpr Color SAND_COLOR = {12, 16, 22, 255};
-constexpr float SAND_RIPPLE_WAVELENGTH = 0.45f; // [m]
-// Direction the ripples advance in, from +x toward +y (screen down).
-constexpr float SAND_RIPPLE_ANGLE = 45.0f * DEG2RAD;
-constexpr float SAND_RIPPLE_BEND = 30.0f; // [rad per unit of noise]
-// Fraction of a ripple wavelength on the gentle up-current slope.
-constexpr float SAND_RIPPLE_STOSS = 0.75f;
-// Drawn at 1/SAND_BEND_DOWNSAMPLE resolution so the crests bend without
-// jitter.
-constexpr int SAND_BEND_DOWNSAMPLE = 16;
-// Brightness factors applied to SAND_COLOR.
-constexpr float SAND_RIPPLE_CONTRAST = 0.1f;
-constexpr float SAND_MOTTLE = 0.12f;
-constexpr float SAND_GRAIN = 0.03f;
-constexpr float SAND_BEND_SCALE = 2.0f;   // [Perlin periods per window width]
-constexpr float SAND_MOTTLE_SCALE = 4.0f; // [Perlin periods per window width]
-
-constexpr float CAUSTIC_CELL_SIZE = 2.0f;  // [m]
-constexpr float CAUSTIC_DRIFT = 0.25f;     // [rad/s]
-constexpr float CAUSTIC_STRENGTH = 0.045f; // [fraction of full white]
-constexpr Color CAUSTIC_COLOR = {200, 225, 255, 255};
-
-constexpr float SPAWN_MARGIN = 1.0f;
-constexpr float MAX_DT = 1.0f / 30.0f;
-
-struct BloodPuff {
-    Vector2 direction;
-    float spread_scale;
-    float radius_scale;
-};
-
-struct BloodCloud {
-    Vector2 pos;
-    float age;
-    std::array<BloodPuff, BLOOD_PUFFS> puffs;
-};
-
-float advanceTailPhase(float phase, float v, float dt);
-
-Color randomFishColor();
-
-BloodCloud spawnBloodCloud(Vector2 pos);
-
-void drawBody(const Kinematics &kin, float tail_phase, float length,
-              float width, Color color);
-
-void drawShark(const SharkBody &body, Color lit_color, Color shadow_color,
-               Color marking_color);
-
-void drawBloodCloud(const BloodCloud &cloud);
-
-struct Seabed {
-    Texture2D sand;
-    Shader caustics;
-    int time_loc;
-};
-
-Texture2D makeSandTexture(int width, int height);
-
-Seabed loadSeabed();
-
-void unloadSeabed(const Seabed &seabed);
-
-void drawSeabed(const Seabed &seabed);
-
-void beginCausticLight(const Seabed &seabed, float time);
-
-float randomUniform(float lo, float hi) {
-    constexpr int RESOLUTION = 1 << 20;
-    return lo + (hi - lo) * (float)GetRandomValue(0, RESOLUTION) / RESOLUTION;
-}
-
 Kinematics randomStart(float v) {
-    return {{randomUniform(SPAWN_MARGIN, WORLD_WIDTH - SPAWN_MARGIN),
-             randomUniform(SPAWN_MARGIN, WORLD_HEIGHT - SPAWN_MARGIN)},
+    return {{randomUniform(SPAWN_MARGIN, WORLD.width - SPAWN_MARGIN),
+             randomUniform(SPAWN_MARGIN, WORLD.height - SPAWN_MARGIN)},
             GetRandomValue(0, 359) * DEG2RAD,
             v,
             0.0f};
@@ -152,9 +19,9 @@ Kinematics randomStart(float v) {
 
 int main() {
     SetConfigFlags(FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT);
-    InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Fishes");
+    InitWindow(VIEW.window_width, VIEW.window_height, "Fishes");
     SetTargetFPS(GetMonitorRefreshRate(GetCurrentMonitor()));
-    Seabed seabed = loadSeabed();
+    Seabed seabed = loadSeabed(SEABED, VIEW);
 
     std::vector<Fish> fish_old(N_FISH), fish_new(N_FISH);
     std::vector<Shark> sharks_old(N_SHARKS), sharks_new(N_SHARKS);
@@ -164,7 +31,7 @@ int main() {
         f.kin = randomStart(FISH_MOTION.v_cruise);
         f.dead = false;
         f.tail_phase = randomUniform(0.0f, 2 * PI);
-        f.color = randomFishColor();
+        f.color = randomFishColor(FISH_LOOK);
     }
 
     for (Shark &s : sharks_old) {
@@ -194,7 +61,8 @@ int main() {
                                WORLD);
             fish_new[i].kin = integrate(fish_old[i].kin, cmd, FISH_MOTION, dt);
             fish_new[i].tail_phase =
-                advanceTailPhase(fish_old[i].tail_phase, fish_new[i].kin.v, dt);
+                advanceTailPhase(fish_old[i].tail_phase, fish_new[i].kin.v, dt,
+                                 FISH_LOOK);
         }
 
         for (int i = 0; i < (int)sharks_old.size(); ++i) {
@@ -217,25 +85,20 @@ int main() {
 
         for (Vector2 p : killFish(sharks_new, fish_new, SHARK_HUNTING))
             blood_clouds.push_back(spawnBloodCloud(p));
-        for (BloodCloud &c : blood_clouds)
-            c.age += dt;
-        std::erase_if(blood_clouds, [](const BloodCloud &c) {
-            return c.age > BLOOD_LIFETIME;
-        });
+        ageBloodClouds(blood_clouds, dt, BLOOD);
 
         BeginDrawing();
         ClearBackground(BLACK);
-        drawSeabed(seabed);
+        drawSeabed(seabed, VIEW);
         for (const Fish &f : fish_new)
             if (!f.dead) {
-                drawBody(f.kin, f.tail_phase, FISH_LENGTH, FISH_WIDTH, f.color);
+                drawFish(f.kin, f.tail_phase, f.color, FISH_LOOK, VIEW);
             }
         for (const BloodCloud &c : blood_clouds)
-            drawBloodCloud(c);
+            drawBloodCloud(c, BLOOD, VIEW);
         beginCausticLight(seabed, (float)GetTime());
         for (const Shark &s : sharks_new)
-            drawShark(s.body, SHARK_COLOR, SHARK_SHADOW_COLOR,
-                      SHARK_MARKING_COLOR);
+            drawShark(s.body, SHARK_BODY.length, SHARK_LOOK, VIEW);
         EndShaderMode();
         EndDrawing();
 
@@ -246,382 +109,3 @@ int main() {
     CloseWindow();
     return 0;
 }
-float advanceTailPhase(float phase, float v, float dt) {
-    float omega =
-        2 * PI * FISH_TAIL_BEAT_RATE * v / (2 * FISH_WAVE_AMPLITUDE * FISH_LENGTH);
-    return std::fmod(phase + omega * dt, 2 * PI);
-}
-
-Color randomFishColor() {
-    return ColorFromHSV(FISH_HUE +
-                            randomUniform(-FISH_HUE_JITTER, FISH_HUE_JITTER),
-                        randomUniform(FISH_SATURATION_MIN, FISH_SATURATION_MAX),
-                        randomUniform(FISH_VALUE_MIN, FISH_VALUE_MAX));
-}
-
-float noiseAt(const Image &noise, int x, int y) {
-    return ((Color *)noise.data)[y * noise.width + x].r / 255.0f - 0.5f;
-}
-
-float rippleShade(float phase) {
-    float f = phase / (2 * PI) - std::floor(phase / (2 * PI));
-    if (f < SAND_RIPPLE_STOSS)
-        return f / SAND_RIPPLE_STOSS - 0.5f;
-    float lee = (f - SAND_RIPPLE_STOSS) / (1 - SAND_RIPPLE_STOSS);
-    return 0.5f * std::cos(PI * lee);
-}
-
-Texture2D makeSandTexture(int width, int height) {
-    Image bend = GenImagePerlinNoise(width / SAND_BEND_DOWNSAMPLE,
-                                     height / SAND_BEND_DOWNSAMPLE, 0, 0,
-                                     SAND_BEND_SCALE);
-    ImageResize(&bend, width, height);
-    Image mottle =
-        GenImagePerlinNoise(width, height, width, height, SAND_MOTTLE_SCALE);
-    Image sand = GenImageColor(width, height, SAND_COLOR);
-    float pixels_per_meter = width / WORLD_WIDTH;
-    float wave_number = 2 * PI / (SAND_RIPPLE_WAVELENGTH * pixels_per_meter);
-    Vector2 advance = {std::cos(SAND_RIPPLE_ANGLE), std::sin(SAND_RIPPLE_ANGLE)};
-    for (int y = 0; y < height; ++y)
-        for (int x = 0; x < width; ++x) {
-            float phase = wave_number * (advance.x * x + advance.y * y) +
-                          SAND_RIPPLE_BEND * noiseAt(bend, x, y);
-            float brightness = 1.0f +
-                               SAND_RIPPLE_CONTRAST * rippleShade(phase) +
-                               SAND_MOTTLE * 2 * noiseAt(mottle, x, y) +
-                               randomUniform(-SAND_GRAIN, SAND_GRAIN);
-            Color c = {(unsigned char)(SAND_COLOR.r * brightness),
-                       (unsigned char)(SAND_COLOR.g * brightness),
-                       (unsigned char)(SAND_COLOR.b * brightness), 255};
-            ImageDrawPixel(&sand, x, y, c);
-        }
-    Texture2D texture = LoadTextureFromImage(sand);
-    SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
-    UnloadImage(bend);
-    UnloadImage(mottle);
-    UnloadImage(sand);
-    return texture;
-}
-
-// Caustics are the edges of a drifting Voronoi pattern (where the two nearest
-// cell points are equidistant).
-constexpr const char *CAUSTICS_SHADER = R"(
-#version 330
-in vec4 fragColor;
-uniform float time;
-uniform vec2 worldSize;
-uniform vec2 renderSize;
-uniform float cellSize;
-uniform float drift;
-uniform float strength;
-uniform vec3 lightColor;
-out vec4 finalColor;
-
-vec2 hash2(vec2 p) {
-    p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-    return fract(sin(p) * 43758.5453);
-}
-
-float edgeDistance(vec2 p, float phase) {
-    vec2 cell = floor(p);
-    vec2 f = fract(p);
-    float nearest = 8.0;
-    float second = 8.0;
-    for (int y = -1; y <= 1; ++y)
-        for (int x = -1; x <= 1; ++x) {
-            vec2 offset = vec2(x, y);
-            vec2 h = hash2(cell + offset);
-            vec2 point = offset + 0.5 + 0.4 * sin(phase + 6.2832 * h);
-            float d = length(point - f);
-            if (d < nearest) {
-                second = nearest;
-                nearest = d;
-            } else if (d < second) {
-                second = d;
-            }
-        }
-    return second - nearest;
-}
-
-float lines(float edge) {
-    float l = 1.0 - smoothstep(0.0, 0.18, edge);
-    return l * l;
-}
-
-void main() {
-    vec2 screen = vec2(gl_FragCoord.x, renderSize.y - gl_FragCoord.y) / renderSize;
-    vec2 p = screen * worldSize / cellSize;
-    float phase = time * drift;
-    vec2 warp = 0.35 * vec2(sin(0.7 * p.y + phase), cos(0.6 * p.x - 0.8 * phase)) +
-                0.18 * vec2(sin(2.3 * p.y - 1.4 * phase), cos(2.1 * p.x + 1.2 * phase)) +
-                0.08 * vec2(sin(4.7 * p.y + 0.9 * phase), cos(5.1 * p.x - 1.7 * phase));
-    float light = lines(edgeDistance(p + warp, phase));
-    finalColor = vec4(fragColor.rgb + strength * light * lightColor, fragColor.a);
-}
-)";
-
-Seabed loadSeabed() {
-    Seabed seabed;
-    seabed.sand = makeSandTexture(GetRenderWidth(), GetRenderHeight());
-    seabed.caustics = LoadShaderFromMemory(nullptr, CAUSTICS_SHADER);
-    seabed.time_loc = GetShaderLocation(seabed.caustics, "time");
-    Vector2 world_size = {WORLD_WIDTH, WORLD_HEIGHT};
-    Vector2 render_size = {(float)GetRenderWidth(), (float)GetRenderHeight()};
-    Vector3 light_color = {CAUSTIC_COLOR.r / 255.0f, CAUSTIC_COLOR.g / 255.0f,
-                           CAUSTIC_COLOR.b / 255.0f};
-    auto set = [&](const char *name, const void *value, int type) {
-        SetShaderValue(seabed.caustics,
-                       GetShaderLocation(seabed.caustics, name), value, type);
-    };
-    set("worldSize", &world_size, SHADER_UNIFORM_VEC2);
-    set("renderSize", &render_size, SHADER_UNIFORM_VEC2);
-    set("cellSize", &CAUSTIC_CELL_SIZE, SHADER_UNIFORM_FLOAT);
-    set("drift", &CAUSTIC_DRIFT, SHADER_UNIFORM_FLOAT);
-    set("strength", &CAUSTIC_STRENGTH, SHADER_UNIFORM_FLOAT);
-    set("lightColor", &light_color, SHADER_UNIFORM_VEC3);
-    return seabed;
-}
-
-void unloadSeabed(const Seabed &seabed) {
-    UnloadShader(seabed.caustics);
-    UnloadTexture(seabed.sand);
-}
-
-void drawFullScreen(const Texture2D &texture) {
-    DrawTexturePro(texture,
-                   {0, 0, (float)texture.width, (float)texture.height},
-                   {0, 0, (float)WINDOW_WIDTH, (float)WINDOW_HEIGHT}, {0, 0},
-                   0.0f, WHITE);
-}
-
-void drawSeabed(const Seabed &seabed) { drawFullScreen(seabed.sand); }
-
-// Shapes drawn until EndShaderMode() get the caustic light added to their
-// colour; the shader ignores textures, so use it for untextured shapes only.
-void beginCausticLight(const Seabed &seabed, float time) {
-    SetShaderValue(seabed.caustics, seabed.time_loc, &time,
-                   SHADER_UNIFORM_FLOAT);
-    BeginShaderMode(seabed.caustics);
-}
-
-BloodCloud spawnBloodCloud(Vector2 pos) {
-    BloodCloud cloud{pos, 0.0f, {}};
-    for (BloodPuff &puff : cloud.puffs) {
-        float angle = randomUniform(0.0f, 2 * PI);
-        puff = {{std::cos(angle), std::sin(angle)},
-                randomUniform(0.0f, 1.0f),
-                randomUniform(0.5f, 1.0f)};
-    }
-    return cloud;
-}
-
-Vector2 toPixels(Vector2 p) { return p / METERS_PER_PIXEL; }
-
-constexpr Vector2 FISH_OUTLINE[] = {
-    {0.5f, 0.0f},    {0.46f, 0.35f},  {0.4f, 0.62f},   {0.32f, 0.83f},
-    {0.22f, 0.96f},  {0.12f, 1.0f},   {0.02f, 0.96f},  {-0.07f, 0.82f},
-    {-0.15f, 0.6f},  {-0.21f, 0.4f},  {-0.27f, 0.27f}, {-0.33f, 0.24f},
-    {-0.39f, 0.29f}, {-0.45f, 0.37f}, {-0.5f, 0.44f}};
-
-constexpr int FISH_OUTLINE_SIZE = sizeof(FISH_OUTLINE) / sizeof(Vector2);
-
-void drawBody(const Kinematics &kin, float tail_phase, float length,
-              float width, Color color) {
-    Vector2 fwd = kin.heading;
-    Vector2 left = {fwd.y, -fwd.x};
-    Vector2 strip[2 * FISH_OUTLINE_SIZE];
-    for (int i = 0; i < FISH_OUTLINE_SIZE; ++i) {
-        float s = 0.5f - FISH_OUTLINE[i].x;
-        float wave = FISH_WAVE_AMPLITUDE * length * s * s *
-                     std::sin(FISH_WAVE_NUMBER * s - tail_phase);
-        Vector2 centre =
-            kin.pos + fwd * (FISH_OUTLINE[i].x * length) + left * wave;
-        Vector2 side = left * (FISH_OUTLINE[i].y * width / 2);
-        strip[2 * i] = toPixels(centre - side);
-        strip[2 * i + 1] = toPixels(centre + side);
-    }
-    DrawTriangleStrip(strip, 2 * FISH_OUTLINE_SIZE, color);
-}
-
-std::vector<Vector2> toPixels(const std::vector<Vector2> &points) {
-    std::vector<Vector2> pixels;
-    pixels.reserve(points.size());
-    for (Vector2 p : points)
-        pixels.push_back(toPixels(p));
-    return pixels;
-}
-
-void drawSpineStrip(const SpineStrip &band, Color color) {
-    std::vector<Vector2> strip;
-    strip.reserve(2 * band.left.size());
-    for (size_t i = 0; i < band.left.size(); ++i) {
-        strip.push_back(toPixels(band.right[i]));
-        strip.push_back(toPixels(band.left[i]));
-    }
-    DrawTriangleStrip(strip.data(), (int)strip.size(), color);
-}
-
-void vertex(Vector2 p, Color color) {
-    rlColor4ub(color.r, color.g, color.b, color.a);
-    Vector2 px = toPixels(p);
-    rlVertex2f(px.x, px.y);
-}
-
-// The body's cross-section is a half-cylinder: u is the signed offset from the
-// centre line over the shade width, positive toward left.
-Color litColor(Vector2 left, float u, Color lit_color, Color shadow_color) {
-    u = Clamp(u, -1.0f, 1.0f);
-    Vector3 normal = {u * left.x, u * left.y,
-                      std::sqrt(std::max(0.0f, 1.0f - u * u))};
-    float diffuse = std::max(
-        0.0f,
-        Vector3DotProduct(normal, Vector3Normalize(SHARK_LIGHT_DIRECTION)));
-    return ColorLerp(shadow_color, lit_color, diffuse);
-}
-
-Color flatLitColor(Color lit_color, Color shadow_color) {
-    return litColor({0.0f, 0.0f}, 0.0f, lit_color, shadow_color);
-}
-
-struct ShadedVertex {
-    Vector2 pos;
-    Color color;
-};
-
-void vertex(ShadedVertex v) { vertex(v.pos, v.color); }
-
-// Same winding as drawSpineStrip, with columns ordered right to left.
-void drawLitSpineStrip(const SpineStrip &band,
-                       const std::vector<float> &shade_widths,
-                       Color lit_color, Color shadow_color) {
-    constexpr int COLUMNS = 2 * SHARK_SHADE_STEPS_PER_SIDE + 1;
-    auto row = [&](size_t i) {
-        Vector2 centre = (band.left[i] + band.right[i]) / 2;
-        Vector2 to_left = band.left[i] - centre;
-        float half_width = Vector2Length(to_left);
-        Vector2 left = to_left / half_width;
-        std::array<ShadedVertex, COLUMNS> vertices;
-        for (int k = 0; k < COLUMNS; ++k) {
-            float fraction = (float)(k - SHARK_SHADE_STEPS_PER_SIDE) /
-                             SHARK_SHADE_STEPS_PER_SIDE;
-            float u = fraction * half_width / shade_widths[i];
-            vertices[k] = {centre + to_left * fraction,
-                           litColor(left, u, lit_color, shadow_color)};
-        }
-        return vertices;
-    };
-    rlBegin(RL_TRIANGLES);
-    auto front = row(0);
-    for (size_t i = 0; i + 1 < band.left.size(); ++i) {
-        auto back = row(i + 1);
-        for (int k = 0; k + 1 < COLUMNS; ++k) {
-            vertex(front[k]);
-            vertex(front[k + 1]);
-            vertex(back[k]);
-            vertex(back[k]);
-            vertex(front[k + 1]);
-            vertex(back[k + 1]);
-        }
-        front = back;
-    }
-    rlEnd();
-}
-
-struct HeadExtent {
-    float half_span; // [m]
-    float rear;      // [m] behind the nose
-};
-
-HeadExtent headExtent(const std::vector<Vector2> &head, Vector2 forward) {
-    Vector2 left = {forward.y, -forward.x};
-    HeadExtent extent{0.0f, 0.0f};
-    for (Vector2 p : head) {
-        extent.half_span = std::max(
-            extent.half_span, std::abs(Vector2DotProduct(p - head[0], left)));
-        extent.rear =
-            std::max(extent.rear, -Vector2DotProduct(p - head[0], forward));
-    }
-    return extent;
-}
-
-// Just behind the head the body takes the head's shade width, so the two
-// shade as one shape, then eases back to its own half-width.
-std::vector<float> bodyShadeWidths(const SpineStrip &band, HeadExtent head,
-                                   float length) {
-    size_t n = band.left.size();
-    std::vector<float> widths(n);
-    for (size_t i = 0; i < n; ++i) {
-        float arc = length * i / (n - 1);
-        float t = Clamp((arc - head.rear) / SHARK_HEAD_SHADE_BLEND, 0.0f, 1.0f);
-        float head_weight = 1.0f - t * t * (3.0f - 2.0f * t);
-        float half_width = Vector2Distance(band.left[i], band.right[i]) / 2;
-        widths[i] = std::max(half_width, head.half_span * head_weight);
-    }
-    return widths;
-}
-
-// Lit as a cross-section through axis, the centre line, like the body.
-void drawLitFan(const std::vector<Vector2> &fan, Vector2 axis, Vector2 forward,
-                float shade_width, Color lit_color, Color shadow_color) {
-    Vector2 left = {forward.y, -forward.x};
-    auto shade = [&](size_t i) {
-        float u = Vector2DotProduct(fan[i] - axis, left) / shade_width;
-        return litColor(left, u, lit_color, shadow_color);
-    };
-    rlBegin(RL_TRIANGLES);
-    for (size_t i = 1; i + 1 < fan.size(); ++i) {
-        vertex(fan[0], shade(0));
-        vertex(fan[i], shade(i));
-        vertex(fan[i + 1], shade(i + 1));
-    }
-    rlEnd();
-}
-
-// Fin vertices 1 and the last lie on the body edge at the root's ends.
-void drawFinSeam(const std::vector<Vector2> &fin, Color color) {
-    DrawLineEx(toPixels(fin[1]), toPixels(fin.back()),
-               SHARK_SEAM_WIDTH / METERS_PER_PIXEL, color);
-}
-
-void drawShark(const SharkBody &body, Color lit_color, Color shadow_color,
-               Color marking_color) {
-    BodyShape shape = buildBodyShape(body.spine, SHARK_BODY.length);
-    for (int fin : {BodyShape::PECTORAL_LEFT, BodyShape::PECTORAL_RIGHT,
-                    BodyShape::PELVIC_LEFT, BodyShape::PELVIC_RIGHT}) {
-        std::vector<Vector2> fan = toPixels(shape.rigid_parts[fin]);
-        DrawTriangleFan(fan.data(), (int)fan.size(),
-                        flatLitColor(lit_color, shadow_color));
-    }
-    const std::vector<Vector2> &head = shape.rigid_parts[BodyShape::CEPHALOFOIL];
-    Vector2 forward = Vector2Normalize(body.spine[0] - body.spine[1]);
-    HeadExtent head_extent = headExtent(head, forward);
-    SpineStrip outline = {shape.left, shape.right};
-    drawLitSpineStrip(
-        outline, bodyShadeWidths(outline, head_extent, SHARK_BODY.length),
-        lit_color, shadow_color);
-    drawLitFan(head, head[0], forward, head_extent.half_span, lit_color,
-               shadow_color);
-    for (const std::vector<Vector2> &eye : shape.eye_bumps)
-        drawLitFan(eye, head[0], forward, head_extent.half_span, lit_color,
-                   shadow_color);
-    for (int fin : {BodyShape::PECTORAL_LEFT, BodyShape::PECTORAL_RIGHT,
-                    BodyShape::PELVIC_LEFT, BodyShape::PELVIC_RIGHT})
-        drawFinSeam(shape.rigid_parts[fin], marking_color);
-    for (const SpineStrip &fin : shape.dorsal_fins)
-        drawSpineStrip(fin, marking_color);
-}
-
-void drawBloodCloud(const BloodCloud &cloud) {
-    float life_left = 1.0f - cloud.age / BLOOD_LIFETIME;
-    float growth = 1.0f - std::exp(-cloud.age / BLOOD_SPREAD_TIME);
-    Color color = Fade(BLOOD_COLOR, BLOOD_PUFF_ALPHA * life_left * life_left);
-    float radius = Lerp(BLOOD_PUFF_RADIUS_START, BLOOD_PUFF_RADIUS_END, growth);
-    for (const BloodPuff &puff : cloud.puffs) {
-        Vector2 centre =
-            cloud.pos +
-            puff.direction * (BLOOD_SPREAD * puff.spread_scale * growth);
-        DrawCircleV(toPixels(centre),
-                    radius * puff.radius_scale / METERS_PER_PIXEL, color);
-    }
-}
-

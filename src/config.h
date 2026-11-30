@@ -1,11 +1,23 @@
 #pragma once
 
+#include "drawing.h"
 #include "motion.h"
+#include "raylib.h"
+#include "shark_body.h"
 #include "simulation.h"
 #include "world.h"
 
-constexpr World WORLD = {WINDOW_WIDTH * METERS_PER_PIXEL,
-                         WINDOW_HEIGHT * METERS_PER_PIXEL};
+constexpr ViewParams VIEW = {.window_width = WINDOW_WIDTH,
+                             .window_height = WINDOW_HEIGHT,
+                             .meters_per_pixel = METERS_PER_PIXEL};
+
+constexpr World WORLD = worldSize(VIEW);
+
+constexpr int N_FISH = 4000;
+constexpr int N_SHARKS = 2;
+
+constexpr float SPAWN_MARGIN = 1.0f;   // [m]
+constexpr float MAX_DT = 1.0f / 30.0f;   // [s]
 
 constexpr float GRID_CELL_SIZE = 1.0f; // [m]
 
@@ -63,3 +75,67 @@ constexpr SharkSteeringParams SHARK_STEERING = {
     .w_separation = 4.0f,
     .w_chase = 3.0f,
     .T_cruise = T_CRUISE};
+
+constexpr MotionParams FISH_MOTION = {.v_min = 0.4f,
+                                      .v_cruise = 0.6f,
+                                      .v_max = 1.5f,
+                                      .r_max = 6.0f,
+                                      .T_v = 0.12f,
+                                      .T_r = 0.08f,
+                                      .K_phi = 5.0f,
+                                      .tau = 0.3f,
+                                      .wall_clearance = 0.0f};
+
+constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
+                                   .node_count = 24,
+                                   .wave_amplitude = 0.1f,
+                                   .wave_number = 5.3f,
+                                   .strouhal = 0.3f,
+                                   .length_passes = 1,
+                                   .front_stiff_s = 0.35f,
+                                   .glide_full_yaw_rate = 0.8f,
+                                   .glide_time_constant = 1.0f};
+
+constexpr FishLookParams FISH_LOOK = {.length = 0.25f,
+                                      .width = 0.05f,
+                                      .hue = 210.0f,
+                                      .hue_jitter = 10.0f,
+                                      .saturation_min = 0.75f,
+                                      .saturation_max = 1.0f,
+                                      .value_min = 0.7f,
+                                      .value_max = 0.95f,
+                                      .wave_amplitude = 0.1f,
+                                      .wave_number = 5.3f,
+                                      .tail_beat_rate = 0.2f};
+
+constexpr SharkLookParams SHARK_LOOK = {
+    .color = {76, 77, 78, 255},
+    .shadow_color = {48, 49, 50, 255},
+    .marking_color = {40, 41, 42, 255},
+    .seam_width = 0.02f,
+    .head_shade_blend = 0.15f * SHARK_LENGTH,
+    .light_direction = {0.5f, -0.3f, 0.8f}};
+
+constexpr BloodParams BLOOD = {.color = {190, 15, 25, 255},
+                               .puff_alpha = 0.25f,
+                               .lifetime = 4.0f,
+                               .spread_time = 1.0f,
+                               .spread = 0.35f,
+                               .puff_radius_start = 0.06f,
+                               .puff_radius_end = 0.3f};
+
+constexpr SeabedParams SEABED = {.sand_color = {12, 16, 22, 255},
+                                 .ripple_wavelength = 0.45f,
+                                 .ripple_angle = 45.0f * DEG2RAD,
+                                 .ripple_bend = 30.0f,
+                                 .ripple_stoss = 0.75f,
+                                 .bend_downsample = 16,
+                                 .ripple_contrast = 0.1f,
+                                 .mottle = 0.12f,
+                                 .grain = 0.03f,
+                                 .bend_scale = 2.0f,
+                                 .mottle_scale = 4.0f,
+                                 .caustic_cell_size = 2.0f,
+                                 .caustic_drift = 0.25f,
+                                 .caustic_strength = 0.045f,
+                                 .caustic_color = {200, 225, 255, 255}};

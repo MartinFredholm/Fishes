@@ -43,11 +43,17 @@ target_include_directories(simulation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(simulation PUBLIC shark_body motion)
 target_compile_options(simulation PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
 
+add_library(drawing STATIC src/drawing.cpp)
+target_include_directories(drawing PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(drawing PUBLIC shark_body raylib)
+target_compile_options(drawing PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+
 add_executable(fishes src/main.cpp)
 target_compile_options(fishes PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
 target_link_libraries(
     fishes
     simulation
+    drawing
     shark_avoidance
     shark_body
     motion
