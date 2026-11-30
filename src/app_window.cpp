@@ -37,11 +37,18 @@ static bool hasReachedFullscreen() {
 #endif
 }
 
+static void renewFullscreenRequestIfCancelled() {
+#ifdef __APPLE__
+    requestNativeFullscreen(GetWindowHandle());
+#endif
+}
+
 bool waitForFullscreen(float timeout) {
     double start = GetTime();
     while (!WindowShouldClose()) {
         if (hasReachedFullscreen() || GetTime() - start > timeout)
             return true;
+        renewFullscreenRequestIfCancelled();
         BeginDrawing();
         ClearBackground(BLACK);
         EndDrawing();
