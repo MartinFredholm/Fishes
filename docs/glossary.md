@@ -134,3 +134,11 @@ _Not to be confused with_: shark separation, the soft steering term from `SharkS
 **Fin-root seam**: A line in the marking colour along the root of each pectoral and pelvic fin, where it meets the body.
 
 **Shape values**: The width profile and the rigid-part dimensions, as fractions of L. They were approved by eye against a top-view photo of a scalloped hammerhead.
+
+## Distribution
+
+**Distribution build**: The build that makes the downloadable app: universal (Apple Silicon and Intel), macOS 11 or later, with raylib and libomp built from source and linked statically, and without `-mcpu=native`. It is separate from the development build, which uses Homebrew's libraries and native CPU flags.
+_Not to be confused with_: Release build, CMake's optimized build type, which `frame_probe` is run from.
+
+**Release**: A version of Fishes published on the GitHub repository's Releases page: a tag `vX.Y.Z` matching the CMake project version, and a `.zip` of `Fishes.app` from the distribution build.
+_Not to be confused with_: Release build.
