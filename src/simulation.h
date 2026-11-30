@@ -1,0 +1,68 @@
+#pragma once
+
+#include "kinematics.h"
+#include "raylib.h"
+#include "shark_body.h"
+#include "world.h"
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+struct Fish {
+    Kinematics kin;
+    bool dead;
+    float tail_phase;
+    Color color;
+};
+
+struct Target {
+    int index;
+    Vector2 relative_pos;
+    float distance;
+};
+
+struct Hunger {
+    float value;
+    float time;
+};
+
+struct Shark {
+    Kinematics kin;
+    Target target{-1, {0, 0}, 0};
+    Hunger hunger;
+    SharkBody body;
+};
+
+struct Grid {
+    Grid(World world, float cell_size);
+
+    void build(const std::vector<Fish> &fish);
+
+    template <class F>
+    void forFishInCellsAround(Vector2 p, float radius, F &&f) const {
+        int cell_reach = (int)std::ceil(radius / cell_size);
+        int x0 = cx(p.x), y0 = cy(p.y);
+        for (int y = std::max(y0 - cell_reach, 0);
+             y <= std::min(y0 + cell_reach, gy - 1); ++y)
+            for (int x = std::max(x0 - cell_reach, 0);
+                 x <= std::min(x0 + cell_reach, gx - 1); ++x)
+                for (int k = cell_start[y * gx + x];
+                     k < cell_start[y * gx + x + 1]; ++k)
+                    f(fish_by_cell[k]);
+    }
+
+    float cell_size;
+    int gx;
+    int gy;
+    std::vector<int> cell_start;
+    std::vector<int> fill;
+    std::vector<int> fish_by_cell;
+
+  private:
+    int cx(float x) const {
+        return std::clamp((int)(x / cell_size), 0, gx - 1);
+    }
+    int cy(float y) const {
+        return std::clamp((int)(y / cell_size), 0, gy - 1);
+    }
+};
