@@ -9,6 +9,7 @@
 
 int main() {
     openFullscreenWindow("Fishes", STARTUP_WINDOW_WIDTH, STARTUP_WINDOW_HEIGHT);
+    SetWindowMinSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
     ScreenSize screen = mainMonitorSize();
     ScreenLayout layout = screenLayout(screen.width, screen.height, LAYOUT);
     std::printf("Screen %.0f x %.0f pt: scale %.4f m/pt, %d fish, %d sharks\n",
@@ -33,6 +34,15 @@ int main() {
 
     while (!WindowShouldClose()) {
         updateCursor(cursor, CURSOR_HIDE_DELAY);
+        if (IsWindowResized()) {
+            view.window_width = GetScreenWidth();
+            view.window_height = GetScreenHeight();
+            world = worldForWindow((float)view.window_width,
+                                   (float)view.window_height, layout.scale);
+            resizeWorld(state, world, DEFAULT_PARAMETERS, GRID_CELL_SIZE);
+            unloadSeabed(seabed);
+            seabed = loadSeabed(SEABED, view);
+        }
         float dt = std::min(GetFrameTime(), MAX_DT);
         stepFrame(state, DEFAULT_PARAMETERS, world, view, seabed, dt);
     }

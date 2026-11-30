@@ -139,3 +139,7 @@ Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
 Commands safetyFilter(Commands cmd, const Kinematics &kin,
                       const MotionParams &motion, const SafetyParams &safety,
                       World world);
+
+void keepInside(World world, std::vector<Fish> &fish,
+                std::vector<Shark> &sharks, const MotionParams &fish_motion,
+                const MotionParams &shark_motion);

@@ -15,6 +15,8 @@ constexpr LayoutParams LAYOUT = {.default_scale = 0.02f,
 
 constexpr int STARTUP_WINDOW_WIDTH = 1200; // [pt]
 constexpr int STARTUP_WINDOW_HEIGHT = 750; // [pt]
+constexpr int MIN_WINDOW_WIDTH = 600;      // [pt]
+constexpr int MIN_WINDOW_HEIGHT = 400;     // [pt]
 constexpr float FULLSCREEN_TIMEOUT = 2.0f;  // [s]
 constexpr float CURSOR_HIDE_DELAY = 2.0f;   // [s]
 
