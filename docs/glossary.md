@@ -24,6 +24,22 @@ _Not to be confused with_: flee wall fade, which acts after the escape turn.
 **Flee wall fade**: Near a wall, the part of the flee that points into the wall fades, each axis on its own. It uses the wall repulsion's ramp: no fade at `WALL_BUFFER_DIST` from the wall, fully gone at the wall. The part along the wall stays, and the flee is normalised after the fade, so it keeps its full strength and cornered fish run along the wall instead of into it.
 _Not to be confused with_: wall repulsion, which pushes away from the wall and does not depend on the sharks.
 
+**Hunting**: A shark's target selection, hunger and eating. Target selection picks the closest live fish within sight range. Hunger rises once the eat duration has passed since the last meal and scales the chase. Eating kills the target when it is close and swimming the same way, and resets hunger.
+
+## Modules
+
+**Simulation module**: `simulation`, the raylib-free logic that moves fish and sharks: spatial grid, steering, control and hunting. It does not include the shark body or shark avoidance, which are their own modules.
+_Not to be confused with_: drawing module.
+
+**Drawing module**: `drawing`, everything that only affects how things look: fish, shark, blood and seabed drawing, the fish tail phase and blood clouds. It never feeds back into the simulation.
+_Not to be confused with_: shark body, which is animation but feeds the body line to steering.
+
+**Config**: `config.h`, the one place for tuning values. It holds every parameter value of the simulation, the drawing and the main loop, plus shark avoidance's horizon, margin and prediction step. It is the developer's file, not something users edit.
+_Not to be confused with_: user settings.
+
+**User settings**: The short list of values users will be allowed to change, chosen from the config. Not built yet.
+_Not to be confused with_: config.
+
 ## Shark body
 
 **Body length (L)**: The shark's nose-to-tail length along the spine, 3.0 m. Positions along the body and shape values are given as fractions of L.
