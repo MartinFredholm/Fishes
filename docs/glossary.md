@@ -43,8 +43,24 @@ _Not to be confused with_: user settings.
 
 **Parameter struct**: One struct per concern (`HuntingParams`, `SafetyParams`, `FishSteeringParams`, `SharkSteeringParams`, the drawing `…Params`), defined in the module that uses it. Its values live in the config. Functions read tuning only through these structs.
 
-**User settings**: The short list of values users will be allowed to change, chosen from the config. Not built yet.
+**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the program writes it with the defaults. Values not in the file come from the config.
 _Not to be confused with_: config.
+
+**Scale**: Meters per screen point. It is set once at startup: the default scale, 0.02 m/pt, unless the fish cap is reached on a big screen; then it shrinks so the world holds only the fish cap's area, and fish and sharks are drawn bigger. When the window is resized, the scale stays and the world grows or shrinks with the window. A screen point is a pixel at the OS's display scaling, not a physical pixel.
+
+**Fish density**: Fish per square meter of world. The fish count is the world area times the fish density, up to the fish cap.
+
+**Fish cap**: The largest fish count. On a screen that would need more fish at the default scale, the scale shrinks instead.
+
+**Shark ratio**: Fish per shark. The shark count is the fish count divided by the shark ratio, rounded up, so there's never less than one shark per shark-ratio fish.
+
+## Running the program
+
+**Standalone mode**: The program started directly, for example by double-clicking the downloaded app, to show it to someone.
+_Not to be confused with_: screensaver mode.
+
+**Screensaver mode**: The program started by the OS as the installed screensaver: a `.saver` bundle on macOS, a `.scr` on Windows.
+_Not to be confused with_: standalone mode.
 
 ## Shark body
 
