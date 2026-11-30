@@ -12,4 +12,4 @@
 - Simulation test seams: the grid, desired fish acceleration, desired shark acceleration, `getCommands`, the safety filter, and hunting.
 
 ## Performance check
-Use the method in `docs/known-bugs.md`: 700 frames after a 20-frame warm-up, Release, 4000 fish, 2 sharks. Run before and after several times, alternating, because the run-to-run spread is about ±10 %.
+Release build. Skip a 20-frame warm-up, then time 700 frames and take the mean frame time. Measure with the fish cap reached (the fish and shark counts follow from the fish cap and the shark ratio; see `docs/glossary.md`). Once the frame probe build target exists, use it. Run before and after several times, alternating, because the run-to-run spread is about ±10 %.
