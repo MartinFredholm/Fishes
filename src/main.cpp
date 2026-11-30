@@ -85,11 +85,7 @@ constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .glide_full_yaw_rate = 0.8f,
                                    .glide_time_constant = 1.0f};
 
-constexpr float SHARK_SIGHT_RANGE = 8.0f;
 constexpr float SHARK_COMFORT_RANGE = 6.0f;
-constexpr float SHARK_HUNGER_RATE = 0.05f;
-constexpr float SHARK_EAT_DISTANCE = 0.3f;
-constexpr float SHARK_EAT_DURATION = 5.0f;
 
 constexpr int BLOOD_PUFFS = 10;
 constexpr Color BLOOD_COLOR = {190, 15, 25, 255};
@@ -149,9 +145,6 @@ struct BloodCloud {
     std::array<BloodPuff, BLOOD_PUFFS> puffs;
 };
 
-Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
-                      const std::vector<Fish> &fish, const Grid &grid);
-
 Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
                                 const std::vector<Fish> &fish,
                                 const MotionParams &params, const Grid &grid);
@@ -166,11 +159,6 @@ std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks);
 
 Commands safetyFilter(Commands cmd, const Kinematics &kin,
                       const MotionParams &params);
-
-Hunger sharkUpdateHunger(const Shark &shark, float dt);
-
-std::vector<Vector2> killFish(std::vector<Shark> &sharks,
-                              std::vector<Fish> &fish);
 
 float advanceTailPhase(float phase, float v, float dt);
 
@@ -271,12 +259,12 @@ int main() {
                 integrate(sharks_old[i].kin, cmd, SHARK_MOTION, dt);
             sharks_new[i].body = updateSharkBody(
                 sharks_old[i].body, sharks_new[i].kin, SHARK_BODY, dt);
-            sharks_new[i].hunger = sharkUpdateHunger(sharks_old[i], dt);
+            sharks_new[i].hunger = sharkUpdateHunger(sharks_old[i], SHARK_HUNTING, dt);
             sharks_new[i].target =
-                sharkGetTarget(i, sharks_old, fish_old, grid);
+                sharkGetTarget(i, sharks_old, fish_old, grid, SHARK_HUNTING);
         }
 
-        for (Vector2 p : killFish(sharks_new, fish_new))
+        for (Vector2 p : killFish(sharks_new, fish_new, SHARK_HUNTING))
             blood_clouds.push_back(spawnBloodCloud(p));
         for (BloodCloud &c : blood_clouds)
             c.age += dt;
@@ -307,36 +295,6 @@ int main() {
     CloseWindow();
     return 0;
 }
-Hunger sharkUpdateHunger(const Shark &shark, float dt) {
-    Hunger hunger;
-    hunger.time = shark.hunger.time + dt;
-    hunger.value = shark.hunger.value;
-    if (hunger.time > SHARK_EAT_DURATION) {
-        hunger.value = Clamp(hunger.value + SHARK_HUNGER_RATE * dt, 0, 1);
-    }
-    return hunger;
-}
-std::vector<Vector2> killFish(std::vector<Shark> &sharks,
-                              std::vector<Fish> &fish) {
-    std::vector<Vector2> killed;
-    for (Shark &s : sharks) {
-        if (s.target.index < 0) {
-            continue;
-        }
-        Fish &target = fish[s.target.index];
-        if ((s.target.distance < SHARK_EAT_DISTANCE) &&
-            (std::abs(Vector2Angle(s.kin.heading, target.kin.heading)) <
-             45 * DEG2RAD) &&
-            (s.hunger.time > SHARK_EAT_DURATION)) {
-            target.dead = true;
-            killed.push_back(target.kin.pos);
-            s.hunger.value = 0.0;
-            s.hunger.time = 0.0;
-        }
-    }
-    return killed;
-}
-
 float advanceTailPhase(float phase, float v, float dt) {
     float omega =
         2 * PI * FISH_TAIL_BEAT_RATE * v / (2 * FISH_WAVE_AMPLITUDE * FISH_LENGTH);
@@ -752,28 +710,6 @@ Vector2 escapeDirection(Vector2 away, float distance, Vector2 fish_pos,
         Vector2Lerp(away, break_direction, ahead_of_shark * closeness));
 }
 
-Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
-                      const std::vector<Fish> &fish, const Grid &grid) {
-    const Kinematics &self = sharks[i].kin;
-    int closest = -1;
-    float closest_distance = SHARK_SIGHT_RANGE;
-    Vector2 closest_relative_pos = {0.0f, 0.0f};
-    grid.forFishInCellsAround(self.pos, SHARK_SIGHT_RANGE, [&](int f) {
-        if (fish[f].dead) {
-            return;
-        }
-        const Kinematics &candidate = fish[f].kin;
-        Vector2 candidate_relative_pos = candidate.pos - self.pos;
-        float distance = Vector2Length(candidate_relative_pos);
-        if (distance < closest_distance && distance < SHARK_SIGHT_RANGE) {
-            closest = f;
-            closest_distance = distance;
-            closest_relative_pos = candidate_relative_pos;
-        }
-    });
-    return {closest, closest_relative_pos, closest_distance};
-}
-
 std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks) {
     std::vector<OtherShark> others;
     others.reserve(sharks.size() - 1);
@@ -811,7 +747,7 @@ Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
 
     if (self.target.index >= 0 && self.target.distance > 1e-6f) {
         a_chase = self.target.relative_pos *
-                  (1.0f - self.target.distance / SHARK_SIGHT_RANGE) /
+                  (1.0f - self.target.distance / SHARK_HUNTING.sight_range) /
                   self.target.distance;
     }
     Vector2 a_des = W_WALLS * a_walls + a_cruise / T_CRUISE +

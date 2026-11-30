@@ -26,6 +26,14 @@ struct Hunger {
     float time;
 };
 
+struct HuntingParams {
+    float sight_range;       // [m] from the shark's nose
+    float hunger_rate;       // [1/s]
+    float eat_distance;      // [m]
+    float eat_duration;      // [s]
+    float eat_heading_angle; // [rad]
+};
+
 struct Shark {
     Kinematics kin;
     Target target{-1, {0, 0}, 0};
@@ -66,3 +74,14 @@ struct Grid {
         return std::clamp((int)(y / cell_size), 0, gy - 1);
     }
 };
+
+Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
+                      const std::vector<Fish> &fish, const Grid &grid,
+                      const HuntingParams &params);
+
+Hunger sharkUpdateHunger(const Shark &shark, const HuntingParams &params,
+                         float dt);
+
+std::vector<Vector2> killFish(std::vector<Shark> &sharks,
+                              std::vector<Fish> &fish,
+                              const HuntingParams &params);
