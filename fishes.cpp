@@ -71,7 +71,7 @@ constexpr float SHARK_TURN_RADIUS_AT_V_MAX =
     SHARK_MOTION.v_max / SHARK_MOTION.r_max;
 constexpr float FISH_ESCAPE_RANGE = 1.2*SHARK_TURN_RADIUS_AT_V_MAX;
 // Angle between the shark's heading and a close fish's escape direction.
-constexpr float FISH_BREAK_ANGLE = 60.0f * DEG2RAD;
+constexpr float FISH_BREAK_ANGLE = 50.0f * DEG2RAD;
 
 constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .node_count = 24,
