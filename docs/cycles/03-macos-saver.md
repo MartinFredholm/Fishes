@@ -12,6 +12,8 @@ Facts and constraints:
 - In screensaver mode macOS ends the saver on input, not the program.
 - Known macOS issues with third-party savers, such as savers not being stopped and staying in memory (*unverified*), need checking against the current macOS version.
 
+Reusable from cycle 1: `stepFrame` (one frame, simulate then draw), `screenLayout` (counts and scale from a screen size, so each monitor can get its own) and the `user_settings` text module. `readUserSettings` builds the settings path from `$HOME`, which may point elsewhere in the saver's host (*unverified*; see the deferred item in `docs/roadmap.md`).
+
 Open decisions: the approach (above), the preview thumbnail, multi-monitor behaviour, the fish count per monitor, the settings sheet (none, or a few user settings), and how the `.saver` gets into the release from cycle 2.
 
 Shared facts: see `docs/roadmap.md`.

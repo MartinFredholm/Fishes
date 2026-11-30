@@ -91,6 +91,15 @@ TEST_CASE("the defaults text parses to the defaults with no warnings") {
     CHECK(parsed.warnings.empty());
 }
 
+TEST_CASE("the config's defaults text parses to the config's defaults with no "
+          "warnings") {
+    ParsedSettings parsed =
+        parseSettings(defaultsText(USER_SETTINGS), USER_SETTINGS);
+
+    CHECK(parsed.values == defaultValues(USER_SETTINGS));
+    CHECK(parsed.warnings.empty());
+}
+
 namespace {
 
 ParsedSettings parse(const std::string &text) {
@@ -125,13 +134,11 @@ TEST_CASE("a missing key takes its default with no warning") {
 
     CHECK(parsed.values == defaultsWith(FLEE_RANGE, 3.0f));
     CHECK(parsed.warnings.empty());
-}
 
-TEST_CASE("an empty text gives the defaults with no warning") {
-    ParsedSettings parsed = parse("");
+    ParsedSettings empty = parse("");
 
-    CHECK(parsed.values == defaultValues(TABLE));
-    CHECK(parsed.warnings.empty());
+    CHECK(empty.values == defaultValues(TABLE));
+    CHECK(empty.warnings.empty());
 }
 
 TEST_CASE("an unknown key gives a warning naming it and changes nothing") {
@@ -140,6 +147,13 @@ TEST_CASE("an unknown key gives a warning naming it and changes nothing") {
     CHECK(parsed.values == defaultValues(TABLE));
     REQUIRE(parsed.warnings.size() == 1);
     CHECK(contains(parsed.warnings[0], "fish_speed"));
+}
+
+TEST_CASE("an unknown key with a bad value gives one warning") {
+    ParsedSettings parsed = parse("fish_speed = lots\n");
+
+    CHECK(parsed.values == defaultValues(TABLE));
+    CHECK(parsed.warnings.size() == 1);
 }
 
 TEST_CASE("a line without an equals sign gives a warning and changes nothing") {
@@ -180,13 +194,6 @@ TEST_CASE("a fish cap that isn't an integer takes its default and gives a "
     }
 }
 
-TEST_CASE("an integer fish cap is read as given") {
-    ParsedSettings parsed = parse("fish_cap = 1234\n");
-
-    CHECK(parsed.values == defaultsWith(FISH_CAP, 1234.0f));
-    CHECK(parsed.warnings.empty());
-}
-
 TEST_CASE("a value outside its range takes the nearest bound and gives a "
           "warning naming the key, the value and the bound") {
     const SettingSpec &spec = TABLE[CHASE_STRENGTH];
@@ -211,12 +218,19 @@ TEST_CASE("a value outside its range takes the nearest bound and gives a "
 
 TEST_CASE("a fish cap outside its range takes the nearest bound") {
     const SettingSpec &spec = TABLE[FISH_CAP];
-    for (float bound : {spec.minimum, spec.maximum}) {
-        float outside = bound == spec.minimum ? bound - 1 : bound + 1;
-        CAPTURE(outside);
-        ParsedSettings parsed = parse("fish_cap = " + numberText(outside));
+    struct Case {
+        std::string value;
+        float bound;
+    };
+    for (const Case &c :
+         {Case{numberText(spec.minimum - 1), spec.minimum},
+          Case{numberText(spec.maximum + 1), spec.maximum},
+          Case{"-99999999999999999999999", spec.minimum},
+          Case{"99999999999999999999999", spec.maximum}}) {
+        CAPTURE(c.value);
+        ParsedSettings parsed = parse("fish_cap = " + c.value + "\n");
 
-        CHECK(parsed.values == defaultsWith(FISH_CAP, bound));
+        CHECK(parsed.values == defaultsWith(FISH_CAP, c.bound));
         CHECK(parsed.warnings.size() == 1);
     }
 }
@@ -248,11 +262,48 @@ TEST_CASE("a repeated key uses the last value and gives one warning naming "
     CHECK(contains(parsed.warnings[0], "1.25"));
 }
 
-TEST_CASE("a repeated key whose last value doesn't parse takes its default") {
-    ParsedSettings parsed = parse("cohesion = 2\ncohesion = much\n");
+TEST_CASE("a repeated key uses its last line, whether or not an earlier one "
+          "parsed") {
+    ParsedSettings bad_last = parse("cohesion = 2\ncohesion = much\n");
 
-    CHECK(parsed.values == defaultValues(TABLE));
-    CHECK(parsed.warnings.size() == 2);
+    CHECK(bad_last.values == defaultValues(TABLE));
+    CHECK(bad_last.warnings.size() == 2);
+
+    ParsedSettings bad_first = parse("cohesion = much\ncohesion = 2\n");
+
+    CHECK(bad_first.values == defaultsWith(COHESION, 2.0f));
+    CHECK(bad_first.warnings.size() == 2);
+}
+
+TEST_CASE("every key in the table is read into its own setting") {
+    std::string text;
+    SettingValues expected = defaultValues(TABLE);
+    for (int i = 0; i < SETTING_COUNT; ++i) {
+        const SettingSpec &spec = TABLE[i];
+        float inside = spec.integer
+                           ? std::round((spec.minimum + spec.maximum) / 2)
+                           : (spec.minimum + spec.maximum) / 2;
+        expected[i] = inside;
+        text += std::string(spec.key) + " = " + numberText(inside) + "\n";
+    }
+
+    ParsedSettings parsed = parse(text);
+
+    CHECK(parsed.values == expected);
+    CHECK(parsed.warnings.empty());
+}
+
+TEST_CASE("each warning is a single line") {
+    ParsedSettings parsed = parse("fish_speed = 2\nseparation = x\n"
+                                  "fish_cap = 1e9\nflee_range = 1\n"
+                                  "flee_range = 2\nnonsense\n");
+
+    CHECK(parsed.warnings.size() == 5);
+    for (const std::string &warning : parsed.warnings) {
+        CAPTURE(warning);
+        CHECK(!warning.empty());
+        CHECK(warning.find('\n') == std::string::npos);
+    }
 }
 
 namespace {
@@ -321,74 +372,6 @@ TEST_CASE("applying settings changes only the parameters the settings name, "
     CHECK(sameBytes(applyToParameters(values, base), expected));
 }
 
-TEST_CASE("the config's defaults text parses to the config's defaults with no "
-          "warnings") {
-    ParsedSettings parsed =
-        parseSettings(defaultsText(USER_SETTINGS), USER_SETTINGS);
-
-    CHECK(parsed.values == defaultValues(USER_SETTINGS));
-    CHECK(parsed.warnings.empty());
-}
-
-TEST_CASE("review: every key in the table is read into its own setting") {
-    std::string text;
-    SettingValues expected = defaultValues(TABLE);
-    for (int i = 0; i < SETTING_COUNT; ++i) {
-        const SettingSpec &spec = TABLE[i];
-        float inside = spec.integer
-                           ? std::round((spec.minimum + spec.maximum) / 2)
-                           : (spec.minimum + spec.maximum) / 2;
-        expected[i] = inside;
-        text += std::string(spec.key) + " = " + numberText(inside) + "\n";
-    }
-
-    ParsedSettings parsed = parse(text);
-
-    CHECK(parsed.values == expected);
-    CHECK(parsed.warnings.empty());
-}
-
-TEST_CASE("review: a repeated key whose last value is valid uses it after an "
-          "earlier bad value") {
-    ParsedSettings parsed = parse("cohesion = much\ncohesion = 2\n");
-
-    CHECK(parsed.values == defaultsWith(COHESION, 2.0f));
-    CHECK(parsed.warnings.size() == 2);
-}
-
-TEST_CASE("review: an unknown key with a bad value gives one warning") {
-    ParsedSettings parsed = parse("fish_speed = lots\n");
-
-    CHECK(parsed.values == defaultValues(TABLE));
-    CHECK(parsed.warnings.size() == 1);
-}
-
-TEST_CASE("review: each warning is a single line") {
-    ParsedSettings parsed = parse("fish_speed = 2\nseparation = x\n"
-                                  "fish_cap = 1e9\nflee_range = 1\n"
-                                  "flee_range = 2\nnonsense\n");
-
-    CHECK(parsed.warnings.size() == 5);
-    for (const std::string &warning : parsed.warnings) {
-        CAPTURE(warning);
-        CHECK(!warning.empty());
-        CHECK(warning.find('\n') == std::string::npos);
-    }
-}
-
-TEST_CASE("review: a fish cap integer too large to hold takes the nearest bound "
-          "with one warning") {
-    const SettingSpec &spec = TABLE[FISH_CAP];
-    for (const char *huge : {"99999999999999999999999", "-99999999999999999999999"}) {
-        CAPTURE(huge);
-        ParsedSettings parsed = parse("fish_cap = " + std::string(huge) + "\n");
-
-        float bound = huge[0] == '-' ? spec.minimum : spec.maximum;
-        CHECK(parsed.values == defaultsWith(FISH_CAP, bound));
-        CHECK(parsed.warnings.size() == 1);
-    }
-}
-
 TEST_CASE("writing warnings puts each as a # warning: line at the top, in "
           "order") {
     std::string text = "# a comment\nfish_cap = 50000\n";
@@ -401,7 +384,7 @@ TEST_CASE("writing warnings puts each as a # warning: line at the top, in "
     CHECK(lines[1] == "# warning: second problem");
 }
 
-TEST_CASE("writing warnings removes the previous warning lines") {
+TEST_CASE("writing warnings removes the previous warning lines anywhere") {
     std::string text = "# warning: old problem\n"
                        "# warning: another old problem\n"
                        "fish_cap = 50000\n";
@@ -412,6 +395,14 @@ TEST_CASE("writing warnings removes the previous warning lines") {
     CHECK(linesOf(written) ==
           std::vector<std::string>{"# warning: new problem",
                                    "fish_cap = 50000"});
+
+    std::string scattered = "fish_cap = 500\n"
+                            "# warning: in the middle\n"
+                            "separation = 3\n"
+                            "# warning: at the end";
+
+    CHECK(withWarnings(scattered, {"new problem"}) ==
+          "# warning: new problem\nfish_cap = 500\nseparation = 3\n");
 }
 
 TEST_CASE("writing warnings keeps every other line unchanged and in order") {
@@ -448,18 +439,7 @@ TEST_CASE("writing no warnings removes the old warning lines") {
     CHECK(withWarnings(others, {}) == others);
 }
 
-TEST_CASE("review: writing warnings removes old warning lines anywhere, "
-          "including a last line without a newline") {
-    std::string text = "fish_cap = 500\n"
-                       "# warning: in the middle\n"
-                       "separation = 3\n"
-                       "# warning: at the end";
-
-    CHECK(withWarnings(text, {"new problem"}) ==
-          "# warning: new problem\nfish_cap = 500\nseparation = 3\n");
-}
-
-TEST_CASE("review: settings text with warnings written parses like the "
+TEST_CASE("settings text with warnings written parses like the "
           "original") {
     std::string text = "fish_cap = 50000\nseparation = abc\nfoo = 1\n";
     ParsedSettings original = parseSettings(text, TABLE);

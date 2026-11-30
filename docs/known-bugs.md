@@ -1,6 +1,14 @@
 # Known bugs
 
-None open.
+## In-range user settings can make the world smaller than a shark
+
+**Status.** Open. Found in the reviews of issues 02 and 03 of cycle macos-fullscreen (2026-11-30). Not fixed.
+
+**Symptom.** With `fish_cap = 100` and `fish_density = 30`, both in range, the app starts with `scale 0.0015 m/pt, 100 fish, 1 sharks`. The world is about 2.3 × 1.5 m, smaller than the 3 m shark, and the 1 m spawn margin gives an inverted spawn range in y.
+
+**Hazard.** Shrinking the window to its minimum size gives a world of about 0.9 × 0.6 m. `offsetInside` (keep inside) then calls `std::clamp` with lo > hi, which is undefined behaviour. Not seen to crash in a 6 s run.
+
+**Cause.** The minimum window size assumes the default scale. The user settings ranges, or the layout, have no lower bound on the world size.
 
 # Fixed
 
