@@ -149,20 +149,52 @@ TEST_CASE("safety filter passes commands far from the walls") {
     }
 }
 
-TEST_CASE("safety filter passes commands when one turn circle clears the "
-          "walls by the margin") {
-    float y = MARGIN + 0.02f;
-    Kinematics along_top_wall = kinAt({10.0f, y}, 0.0f, SPEED);
-    checkUnchanged(filtered(FAST_LEFT_TURN, along_top_wall), FAST_LEFT_TURN);
+TEST_CASE("safety filter passes commands when either turn circle clears the "
+          "walls by the margin, and takes over just inside it") {
+    SUBCASE("right turn circle") {
+        float y = MARGIN + 0.02f;
+        Kinematics along_top_wall = kinAt({10.0f, y}, 0.0f, SPEED);
+        checkUnchanged(filtered(FAST_LEFT_TURN, along_top_wall),
+                       FAST_LEFT_TURN);
+    }
+    SUBCASE("left turn circle") {
+        Kinematics clear =
+            kinAt({10.0f, SAFETY_WORLD.height - (MARGIN + 0.02f)}, 0.0f, SPEED,
+                  -0.5f);
+        checkUnchanged(filtered(FAST_LEFT_TURN, clear), FAST_LEFT_TURN);
+
+        Kinematics too_close =
+            kinAt({10.0f, SAFETY_WORLD.height - (MARGIN - 0.02f)}, 0.0f, SPEED,
+                  -0.5f);
+        CHECK(filtered(FAST_LEFT_TURN, too_close).r_cmd ==
+              CONTROL_MOTION.r_max);
+    }
 }
 
-TEST_CASE("safety filter passes commands when heading away from a wall "
+TEST_CASE("safety filter passes commands when heading away from each wall "
           "within the buffer") {
-    float y = 0.5f * TURN_RADIUS;
-    for (float phi : {DOWN, DOWN + 0.6f, DOWN - 0.6f}) {
-        CAPTURE(phi);
-        checkUnchanged(filtered(FAST_LEFT_TURN, kinAt({10.0f, y}, phi, SPEED)),
-                       FAST_LEFT_TURN);
+    float gap = 0.5f * TURN_RADIUS;
+    float mid_x = SAFETY_WORLD.width / 2;
+    float mid_y = SAFETY_WORLD.height / 2;
+    struct Case {
+        Vector2 pos;
+        float phi;
+    };
+    for (Case c : {Case{{gap, mid_y}, 0.0f},
+                   Case{{SAFETY_WORLD.width - gap, mid_y}, PI},
+                   Case{{mid_x, gap}, DOWN},
+                   Case{{mid_x, SAFETY_WORLD.height - gap}, UP}}) {
+        CAPTURE(c.pos.x);
+        CAPTURE(c.pos.y);
+        for (float offset : {0.0f, 0.6f, -0.6f}) {
+            CAPTURE(offset);
+            checkUnchanged(filtered(FAST_LEFT_TURN,
+                                    kinAt(c.pos, c.phi + offset, SPEED)),
+                           FAST_LEFT_TURN);
+        }
+        Kinematics toward = kinAt(c.pos, c.phi + PI, SPEED);
+        CHECK(std::abs(filtered(FAST_LEFT_TURN, toward).r_cmd) ==
+              CONTROL_MOTION.r_max);
     }
 }
 
@@ -239,39 +271,4 @@ TEST_CASE("safety filter with a wall clearance equals a smaller world without "
                     overridden += (a.r_cmd != FAST_LEFT_TURN.r_cmd);
                 }
     CHECK(overridden > 0);
-}
-
-TEST_CASE("review: safety filter passes commands when only the left turn "
-          "circle clears the walls by the margin, and takes over just inside "
-          "it") {
-    Kinematics clear = kinAt(
-        {10.0f, SAFETY_WORLD.height - (MARGIN + 0.02f)}, 0.0f, SPEED, -0.5f);
-    checkUnchanged(filtered(FAST_LEFT_TURN, clear), FAST_LEFT_TURN);
-
-    Kinematics too_close = kinAt(
-        {10.0f, SAFETY_WORLD.height - (MARGIN - 0.02f)}, 0.0f, SPEED, -0.5f);
-    CHECK(filtered(FAST_LEFT_TURN, too_close).r_cmd == CONTROL_MOTION.r_max);
-}
-
-TEST_CASE("review: safety filter passes commands when heading away from "
-          "each wall within the buffer") {
-    float gap = 0.5f * TURN_RADIUS;
-    float mid_x = SAFETY_WORLD.width / 2;
-    float mid_y = SAFETY_WORLD.height / 2;
-    struct Case {
-        Vector2 pos;
-        float phi;
-    };
-    for (Case c : {Case{{gap, mid_y}, 0.0f},
-                   Case{{SAFETY_WORLD.width - gap, mid_y}, PI},
-                   Case{{mid_x, gap}, DOWN},
-                   Case{{mid_x, SAFETY_WORLD.height - gap}, UP}}) {
-        CAPTURE(c.pos.x);
-        CAPTURE(c.pos.y);
-        checkUnchanged(filtered(FAST_LEFT_TURN, kinAt(c.pos, c.phi, SPEED)),
-                       FAST_LEFT_TURN);
-        Kinematics toward = kinAt(c.pos, c.phi + PI, SPEED);
-        CHECK(std::abs(filtered(FAST_LEFT_TURN, toward).r_cmd) ==
-              CONTROL_MOTION.r_max);
-    }
 }
