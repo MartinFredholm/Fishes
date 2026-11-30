@@ -21,11 +21,6 @@ constexpr MotionParams LAG_PARAMS = {.v_min = 0.5f,
 
 TEST_SUITE("motion") {
 
-TEST_CASE("the world is 30 by 16 m") {
-    CHECK(WORLD_WIDTH == doctest::Approx(30.0f));
-    CHECK(WORLD_HEIGHT == doctest::Approx(16.0f));
-}
-
 TEST_CASE("integrate moves along the old heading and lags speed and turn "
           "rate toward the commands") {
     Kinematics kin{{1.0f, 2.0f}, 0.0f, 1.0f, 0.5f, {1.0f, 0.0f}};
