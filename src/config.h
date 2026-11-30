@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drawing.h"
+#include "icon_look.h"
 #include "motion.h"
 #include "parameter_set.h"
 #include "raylib.h"
@@ -157,6 +158,14 @@ constexpr SeabedParams SEABED = {.sand_color = {12, 16, 22, 255},
                                  .caustic_drift = 0.25f,
                                  .caustic_strength = 0.045f,
                                  .caustic_color = {200, 225, 255, 255}};
+
+constexpr IconLookParams ICON_LOOK = {.curve_depth = 0.6f,
+                                      .rotation = 145.0f * DEG2RAD,
+                                      .shark_margin = 0.14f,
+                                      .tile_inset = 100.0f / 1024.0f,
+                                      .tile_roundness = 0.45f,
+                                      .background = SEABED.sand_color,
+                                      .supersampling = 4};
 
 constexpr ParameterSet DEFAULT_PARAMETERS = {.fish_motion = FISH_MOTION,
                                              .shark_motion = SHARK_MOTION,
