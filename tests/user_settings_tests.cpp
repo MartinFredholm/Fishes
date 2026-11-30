@@ -3,6 +3,7 @@
 #include "config.h"
 #include "user_settings.h"
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -74,7 +75,7 @@ TEST_CASE("the defaults text gives every setting at its default under a "
         REQUIRE(line != lines.begin());
         const std::string &comment = *(line - 1);
         CHECK(comment.starts_with("#"));
-        CHECK(contains(comment, spec.comment));
+        CHECK(contains(comment, spec.meaning_and_unit));
         CHECK(contains(comment, numberText(spec.minimum)));
         CHECK(contains(comment, numberText(spec.maximum)));
     }
@@ -327,4 +328,63 @@ TEST_CASE("the config's defaults text parses to the config's defaults with no "
 
     CHECK(parsed.values == defaultValues(USER_SETTINGS));
     CHECK(parsed.warnings.empty());
+}
+
+TEST_CASE("review: every key in the table is read into its own setting") {
+    std::string text;
+    SettingValues expected = defaultValues(TABLE);
+    for (int i = 0; i < SETTING_COUNT; ++i) {
+        const SettingSpec &spec = TABLE[i];
+        float inside = spec.integer
+                           ? std::round((spec.minimum + spec.maximum) / 2)
+                           : (spec.minimum + spec.maximum) / 2;
+        expected[i] = inside;
+        text += std::string(spec.key) + " = " + numberText(inside) + "\n";
+    }
+
+    ParsedSettings parsed = parse(text);
+
+    CHECK(parsed.values == expected);
+    CHECK(parsed.warnings.empty());
+}
+
+TEST_CASE("review: a repeated key whose last value is valid uses it after an "
+          "earlier bad value") {
+    ParsedSettings parsed = parse("cohesion = much\ncohesion = 2\n");
+
+    CHECK(parsed.values == defaultsWith(COHESION, 2.0f));
+    CHECK(parsed.warnings.size() == 2);
+}
+
+TEST_CASE("review: an unknown key with a bad value gives one warning") {
+    ParsedSettings parsed = parse("fish_speed = lots\n");
+
+    CHECK(parsed.values == defaultValues(TABLE));
+    CHECK(parsed.warnings.size() == 1);
+}
+
+TEST_CASE("review: each warning is a single line") {
+    ParsedSettings parsed = parse("fish_speed = 2\nseparation = x\n"
+                                  "fish_cap = 1e9\nflee_range = 1\n"
+                                  "flee_range = 2\nnonsense\n");
+
+    CHECK(parsed.warnings.size() == 5);
+    for (const std::string &warning : parsed.warnings) {
+        CAPTURE(warning);
+        CHECK(!warning.empty());
+        CHECK(warning.find('\n') == std::string::npos);
+    }
+}
+
+TEST_CASE("review: a fish cap integer too large to hold takes the nearest bound "
+          "with one warning") {
+    const SettingSpec &spec = TABLE[FISH_CAP];
+    for (const char *huge : {"99999999999999999999999", "-99999999999999999999999"}) {
+        CAPTURE(huge);
+        ParsedSettings parsed = parse("fish_cap = " + std::string(huge) + "\n");
+
+        float bound = huge[0] == '-' ? spec.minimum : spec.maximum;
+        CHECK(parsed.values == defaultsWith(FISH_CAP, bound));
+        CHECK(parsed.warnings.size() == 1);
+    }
 }
