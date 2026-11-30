@@ -140,3 +140,114 @@ Commands safetyFilter(Commands cmd, const Kinematics &kin,
 
     return {std::min(cmd.v_cmd, motion.v_cruise), turn * motion.r_max};
 }
+
+namespace {
+
+float wallRamp(float d, float buffer) {
+    return Clamp(1.0f - d / buffer, 0.0f, 1.0f);
+}
+
+Vector2 fadeTowardWalls(Vector2 a, Vector2 pos, float clearance,
+                        float wall_buffer_dist, World world) {
+    float toward_x_wall =
+        (a.x < 0) ? wallRamp(pos.x - clearance, wall_buffer_dist)
+                  : wallRamp(world.width - pos.x - clearance, wall_buffer_dist);
+    float toward_y_wall =
+        (a.y < 0)
+            ? wallRamp(pos.y - clearance, wall_buffer_dist)
+            : wallRamp(world.height - pos.y - clearance, wall_buffer_dist);
+    return {a.x * (1.0f - toward_x_wall), a.y * (1.0f - toward_y_wall)};
+}
+
+Vector2 escapeDirection(Vector2 away, float distance, Vector2 fish_pos,
+                        const Kinematics &shark,
+                        const FishSteeringParams &params) {
+    float ahead_of_shark =
+        std::max(Vector2DotProduct(away, shark.heading), 0.0f);
+    float closeness =
+        Clamp(1.0f - distance / params.escape_range, 0.0f, 1.0f);
+    Vector2 shark_left = {shark.heading.y, -shark.heading.x};
+    float side = Vector2DotProduct(fish_pos - shark.pos, shark_left) >= 0.0f
+                     ? 1.0f
+                     : -1.0f;
+    Vector2 break_direction =
+        shark.heading * std::cos(params.break_angle) +
+        shark_left * (side * std::sin(params.break_angle));
+    return Vector2Normalize(
+        Vector2Lerp(away, break_direction, ahead_of_shark * closeness));
+}
+
+} // namespace
+
+Vector2 unweightedWallRepulsion(Vector2 pos, float wall_clearance,
+                                float wall_buffer_dist, World world) {
+    return {wallRamp(pos.x - wall_clearance, wall_buffer_dist) -
+                wallRamp(world.width - pos.x - wall_clearance,
+                         wall_buffer_dist),
+            wallRamp(pos.y - wall_clearance, wall_buffer_dist) -
+                wallRamp(world.height - pos.y - wall_clearance,
+                         wall_buffer_dist)};
+}
+
+Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
+                                const std::vector<Fish> &fish,
+                                const MotionParams &motion, const Grid &grid,
+                                const FishSteeringParams &params, World world) {
+
+    const Kinematics &self = fish[i].kin;
+
+    Vector2 a_sep{}, a_coh{}, a_align{}, a_flee{}, sum_pos{}, sum_vel{};
+
+    int adj_fish = 0;
+    grid.forFishInCellsAround(self.pos, params.sight_range, [&](int j) {
+        if ((j == i) || fish[j].dead) {
+            return;
+        }
+        const Kinematics &other = fish[j].kin;
+        Vector2 relative_pos = other.pos - self.pos;
+        float distance = Vector2Length(relative_pos);
+        if (distance > (params.sight_range)) {
+            return;
+        }
+        if (distance < (params.comfort_range) && distance > 1e-6f) {
+
+            a_sep -= relative_pos * (1.0f - distance / params.comfort_range) /
+                     distance;
+        }
+        adj_fish++;
+        sum_pos += relative_pos;
+        sum_vel += other.heading * other.v;
+    });
+
+    if (adj_fish > 0) {
+        a_coh = sum_pos / adj_fish;
+        a_align = (sum_vel / adj_fish) - self.heading * self.v;
+    }
+
+    Vector2 a_walls = unweightedWallRepulsion(
+        self.pos, motion.wall_clearance, params.wall_buffer_dist, world);
+
+    Vector2 a_cruise = self.heading * (motion.v_cruise - self.v);
+
+    for (const Shark &s : sharks) {
+        Vector2 relative_pos =
+            nearestPointOnBodyLine(self.pos, s.body.body_line) - self.pos;
+        float distance = Vector2Length(relative_pos);
+        if (distance > (params.flee_range) || distance < 1e-6f) {
+            continue;
+        }
+        Vector2 away = relative_pos / -distance;
+        a_flee += escapeDirection(away, distance, self.pos, s.kin, params) *
+                  (1.0f - distance / params.flee_range);
+    }
+
+    Vector2 a_des =
+        params.w_walls * a_walls + a_align / params.T_align +
+        a_cruise / params.T_cruise + params.w_coherence * a_coh +
+        params.w_separation * a_sep +
+        params.w_flee *
+            Vector2Normalize(fadeTowardWalls(a_flee, self.pos,
+                                             motion.wall_clearance,
+                                             params.wall_buffer_dist, world));
+    return a_des;
+}

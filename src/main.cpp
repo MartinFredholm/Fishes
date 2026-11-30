@@ -42,11 +42,6 @@ constexpr MotionParams FISH_MOTION = {.v_min = 0.4f,
                                       .tau = 0.3f,
                                       .wall_clearance = 0.0f};
 
-constexpr float FISH_SIGHT_RANGE = 0.7f;
-constexpr float FISH_FLEE_RANGE = 3.5f;
-constexpr float FISH_COMFORT_RANGE = 0.3f;
-
-constexpr float SHARK_LENGTH = 3.0f;
 constexpr Color SHARK_COLOR = {76, 77, 78, 255};
 constexpr Color SHARK_SHADOW_COLOR = {48, 49, 50, 255};
 constexpr Color SHARK_MARKING_COLOR = {40, 41, 42, 255};
@@ -55,25 +50,6 @@ constexpr float SHARK_HEAD_SHADE_BLEND = 0.15f * SHARK_LENGTH; // [m]
 // Toward the light; x right and y down on screen, z toward the viewer.
 constexpr Vector3 SHARK_LIGHT_DIRECTION = {0.5f, -0.3f, 0.8f};
 constexpr int SHARK_SHADE_STEPS_PER_SIDE = 6;
-
-constexpr float SHARK_HALF_SPAN_AT_PECTORAL_TIPS = 0.2f * SHARK_LENGTH;
-
-constexpr MotionParams SHARK_MOTION = {.v_min = 0.8f,
-                                       .v_cruise = 1.0f,
-                                       .v_max = 2.5f,
-                                       .r_max = 1.3f,
-                                       .T_v = 1.0f,
-                                       .T_r = 0.2f,
-                                       .K_phi = 4.0f,
-                                       .tau = 0.6f,
-                                       .wall_clearance =
-                                           SHARK_HALF_SPAN_AT_PECTORAL_TIPS};
-
-constexpr float SHARK_TURN_RADIUS_AT_V_MAX =
-    SHARK_MOTION.v_max / SHARK_MOTION.r_max;
-constexpr float FISH_ESCAPE_RANGE = 1.2*SHARK_TURN_RADIUS_AT_V_MAX;
-// Angle between the shark's heading and a close fish's escape direction.
-constexpr float FISH_BREAK_ANGLE = 50.0f * DEG2RAD;
 
 constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .node_count = 24,
@@ -122,13 +98,7 @@ constexpr float SPAWN_MARGIN = 1.0f;
 constexpr float MAX_DT = 1.0f / 30.0f;
 
 constexpr float SHARK_WALL_BUFFER_DIST = 1.5f;
-constexpr float W_WALLS = 5.0f; // [m/s^2]
-constexpr float T_ALIGN = 0.3f;
-constexpr float T_CRUISE = 0.5f;
-constexpr float W_COHERENCE = 1.0f;        // [1/s^2]
-constexpr float W_FISH_SEPARATION = 1.5f;  // [m/s^2]
 constexpr float W_SHARK_SEPARATION = 4.0f; // [m/s^2]
-constexpr float W_FLEE = 3.0f;             // [m/s^2]
 constexpr float W_CHASE = 3.0f;            // [m/s^2]
 
 struct BloodPuff {
@@ -142,10 +112,6 @@ struct BloodCloud {
     float age;
     std::array<BloodPuff, BLOOD_PUFFS> puffs;
 };
-
-Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
-                                const std::vector<Fish> &fish,
-                                const MotionParams &params, const Grid &grid);
 
 Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
                                  const MotionParams &params);
@@ -232,7 +198,8 @@ int main() {
                 continue;
             }
             Vector2 a = desiredFishAcceleration(i, sharks_old, fish_old,
-                                                FISH_MOTION, grid);
+                                                FISH_MOTION, grid,
+                                                FISH_STEERING, WORLD);
             Commands cmd = getCommands(a, fish_old[i].kin, FISH_MOTION);
             cmd = safetyFilter(cmd, fish_old[i].kin, FISH_MOTION, SAFETY,
                                WORLD);
@@ -668,42 +635,6 @@ void drawBloodCloud(const BloodCloud &cloud) {
     }
 }
 
-inline float wallRamp(float d, float buffer = WALL_BUFFER_DIST) {
-    return Clamp(1.0f - d / buffer, 0.0f, 1.0f);
-}
-
-Vector2 wallRepulsion(Vector2 pos, float clearance,
-                      float buffer = WALL_BUFFER_DIST) {
-    return {wallRamp(pos.x - clearance, buffer) -
-                wallRamp(WORLD_WIDTH - pos.x - clearance, buffer),
-            wallRamp(pos.y - clearance, buffer) -
-                wallRamp(WORLD_HEIGHT - pos.y - clearance, buffer)};
-}
-
-Vector2 fadeTowardWalls(Vector2 a, Vector2 pos, float clearance) {
-    float toward_x_wall = (a.x < 0) ? wallRamp(pos.x - clearance)
-                                    : wallRamp(WORLD_WIDTH - pos.x - clearance);
-    float toward_y_wall = (a.y < 0)
-                              ? wallRamp(pos.y - clearance)
-                              : wallRamp(WORLD_HEIGHT - pos.y - clearance);
-    return {a.x * (1.0f - toward_x_wall), a.y * (1.0f - toward_y_wall)};
-}
-
-Vector2 escapeDirection(Vector2 away, float distance, Vector2 fish_pos,
-                        const Kinematics &shark) {
-    float ahead_of_shark =
-        std::max(Vector2DotProduct(away, shark.heading), 0.0f);
-    float closeness = Clamp(1.0f - distance / FISH_ESCAPE_RANGE, 0.0f, 1.0f);
-    Vector2 shark_left = {shark.heading.y, -shark.heading.x};
-    float side = Vector2DotProduct(fish_pos - shark.pos, shark_left) >= 0.0f
-                     ? 1.0f
-                     : -1.0f;
-    Vector2 break_direction = shark.heading * std::cos(FISH_BREAK_ANGLE) +
-                              shark_left * (side * std::sin(FISH_BREAK_ANGLE));
-    return Vector2Normalize(
-        Vector2Lerp(away, break_direction, ahead_of_shark * closeness));
-}
-
 std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks) {
     std::vector<OtherShark> others;
     others.reserve(sharks.size() - 1);
@@ -734,8 +665,8 @@ Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
         }
     }
 
-    Vector2 a_walls = wallRepulsion(self.kin.pos, params.wall_clearance,
-                                    SHARK_WALL_BUFFER_DIST);
+    Vector2 a_walls = unweightedWallRepulsion(
+        self.kin.pos, params.wall_clearance, SHARK_WALL_BUFFER_DIST, WORLD);
 
     Vector2 a_cruise = self.kin.heading * (params.v_cruise - self.kin.v);
 
@@ -747,63 +678,5 @@ Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
     Vector2 a_des = W_WALLS * a_walls + a_cruise / T_CRUISE +
                     W_SHARK_SEPARATION * a_sep +
                     W_CHASE * self.hunger.value * a_chase;
-    return a_des;
-}
-
-Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
-                                const std::vector<Fish> &fish,
-                                const MotionParams &params, const Grid &grid) {
-
-    const Kinematics &self = fish[i].kin;
-
-    Vector2 a_sep{}, a_coh{}, a_align{}, a_flee{}, sum_pos{}, sum_vel{};
-
-    int adj_fish = 0;
-    grid.forFishInCellsAround(self.pos, FISH_SIGHT_RANGE, [&](int j) {
-        if ((j == i) || fish[j].dead) {
-            return;
-        }
-        const Kinematics &other = fish[j].kin;
-        Vector2 relative_pos = other.pos - self.pos;
-        float distance = Vector2Length(relative_pos);
-        if (distance > (FISH_SIGHT_RANGE)) {
-            return;
-        }
-        if (distance < (FISH_COMFORT_RANGE) && distance > 1e-6f) {
-
-            a_sep -= relative_pos * (1.0f - distance / FISH_COMFORT_RANGE) /
-                     distance;
-        }
-        adj_fish++;
-        sum_pos += relative_pos;
-        sum_vel += other.heading * other.v;
-    });
-
-    if (adj_fish > 0) {
-        a_coh = sum_pos / adj_fish;
-        a_align = (sum_vel / adj_fish) - self.heading * self.v;
-    }
-
-    Vector2 a_walls = wallRepulsion(self.pos, params.wall_clearance);
-
-    Vector2 a_cruise = self.heading * (params.v_cruise - self.v);
-
-    for (const Shark &s : sharks) {
-        Vector2 relative_pos =
-            nearestPointOnBodyLine(self.pos, s.body.body_line) - self.pos;
-        float distance = Vector2Length(relative_pos);
-        if (distance > (FISH_FLEE_RANGE) || distance < 1e-6f) {
-            continue;
-        }
-        Vector2 away = relative_pos / -distance;
-        a_flee += escapeDirection(away, distance, self.pos, s.kin) *
-                  (1.0f - distance / FISH_FLEE_RANGE);
-    }
-
-    Vector2 a_des =
-        W_WALLS * a_walls + a_align / T_ALIGN + a_cruise / T_CRUISE +
-        W_COHERENCE * a_coh + W_FISH_SEPARATION * a_sep +
-        W_FLEE * Vector2Normalize(
-                     fadeTowardWalls(a_flee, self.pos, params.wall_clearance));
     return a_des;
 }
