@@ -7,9 +7,9 @@
 #include "simulation.h"
 #include "world.h"
 
-constexpr ViewParams VIEW = {.window_width = WINDOW_WIDTH,
-                             .window_height = WINDOW_HEIGHT,
-                             .meters_per_pixel = METERS_PER_PIXEL};
+constexpr ViewParams VIEW = {.window_width = 1500,
+                             .window_height = 800,
+                             .meters_per_pixel = 0.02f};
 
 constexpr World WORLD = worldSize(VIEW);
 
@@ -46,6 +46,10 @@ constexpr MotionParams SHARK_MOTION = {.v_min = 0.8f,
                                        .tau = 0.6f,
                                        .wall_clearance =
                                            SHARK_HALF_SPAN_AT_PECTORAL_TIPS};
+
+constexpr float SHARK_AVOID_HORIZON = 4.0f;      // [s]
+constexpr float SHARK_AVOID_MARGIN = 1.6f;       // [m]
+constexpr float SHARK_AVOID_DT = 1.0f / 30.0f;   // [s]
 
 constexpr float SHARK_TURN_RADIUS_AT_V_MAX =
     SHARK_MOTION.v_max / SHARK_MOTION.r_max;

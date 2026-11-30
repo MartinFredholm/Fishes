@@ -1,7 +1,9 @@
 #pragma once
 
+#include "config.h"
 #include "motion.h"
 #include "shark_body.h"
+#include "world.h"
 #include <cmath>
 #include <vector>
 
@@ -14,6 +16,8 @@ inline constexpr MotionParams SHARK_PARAMS = {.v_min = 0.5f,
                                               .K_phi = 4.0f,
                                               .tau = 0.3f,
                                               .wall_clearance = 0.6f};
+
+inline constexpr World TEST_WORLD = {30.0f, 16.0f};
 
 inline constexpr float L = 3.0f;
 inline constexpr int NODES = 24;

@@ -41,9 +41,11 @@ float closestApproachWithAvoidance(SimShark a, SimShark b) {
     float closest = bodyLineDistance(a.body.body_line, b.body.body_line);
     for (int k = 0; k < (int)(ENCOUNTER_SECONDS / FRAME_DT); ++k) {
         Commands cmd_a = avoidSharks(a.kin, STRAIGHT_AT_CRUISE,
-                                     {{b.kin, b.body.body_line}}, SHARK_PARAMS);
+                                     {{b.kin, b.body.body_line}}, SHARK_PARAMS,
+                                     TEST_WORLD);
         Commands cmd_b = avoidSharks(b.kin, STRAIGHT_AT_CRUISE,
-                                     {{a.kin, a.body.body_line}}, SHARK_PARAMS);
+                                     {{a.kin, a.body.body_line}}, SHARK_PARAMS,
+                                     TEST_WORLD);
         a.kin = integrate(a.kin, cmd_a, SHARK_PARAMS, FRAME_DT);
         b.kin = integrate(b.kin, cmd_b, SHARK_PARAMS, FRAME_DT);
         a.body = updateSharkBody(a.body, a.kin, bodyParams(0.1f), FRAME_DT);

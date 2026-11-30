@@ -1,4 +1,5 @@
 #include "shark_avoidance.h"
+#include "config.h"
 #include "raymath.h"
 #include "shark_body.h"
 #include <algorithm>
@@ -28,15 +29,15 @@ float sharkClearance(Vector2 nose, float t,
     return clearance;
 }
 
-float wallClearance(Vector2 nose, float wall_clearance) {
-    return std::min({nose.x, WORLD_WIDTH - nose.x, nose.y,
-                     WORLD_HEIGHT - nose.y}) -
+float wallClearance(Vector2 nose, float wall_clearance, World world) {
+    return std::min({nose.x, world.width - nose.x, nose.y,
+                     world.height - nose.y}) -
            wall_clearance;
 }
 
 Clearance predictClearance(const Kinematics &self, Commands commands,
                            const std::vector<OtherShark> &others,
-                           const MotionParams &params) {
+                           const MotionParams &params, World world) {
     int steps = (int)std::lround(SHARK_AVOID_HORIZON / SHARK_AVOID_DT);
     Clearance clearance = {std::numeric_limits<float>::infinity(),
                            std::numeric_limits<float>::infinity()};
@@ -46,8 +47,9 @@ Clearance predictClearance(const Kinematics &self, Commands commands,
         float t = k * SHARK_AVOID_DT;
         clearance.shark =
             std::min(clearance.shark, sharkClearance(kin.pos, t, others));
-        clearance.wall = std::min(
-            clearance.wall, wallClearance(kin.pos, params.wall_clearance));
+        clearance.wall =
+            std::min(clearance.wall,
+                     wallClearance(kin.pos, params.wall_clearance, world));
     }
     return clearance;
 }
@@ -56,8 +58,8 @@ Clearance predictClearance(const Kinematics &self, Commands commands,
 
 Commands avoidSharks(const Kinematics &self, Commands commanded,
                      const std::vector<OtherShark> &others,
-                     const MotionParams &params) {
-    if (predictClearance(self, commanded, others, params).shark >=
+                     const MotionParams &params, World world) {
+    if (predictClearance(self, commanded, others, params, world).shark >=
         SHARK_AVOID_MARGIN)
         return commanded;
 
@@ -65,7 +67,7 @@ Commands avoidSharks(const Kinematics &self, Commands commanded,
     const Commands straight = {params.v_min, 0.0f};
     const Commands right = {params.v_min, -params.r_max};
     auto score = [&](Commands option) {
-        return predictClearance(self, option, others, params).score();
+        return predictClearance(self, option, others, params, world).score();
     };
     float left_score = score(left);
     float right_score = score(right);

@@ -19,13 +19,6 @@ struct Commands {
     float r_cmd;
 };
 
-constexpr float METERS_PER_PIXEL = 0.02f;
-
-constexpr int WINDOW_WIDTH = 1500;
-constexpr int WINDOW_HEIGHT = 800;
-constexpr float WORLD_WIDTH = WINDOW_WIDTH * METERS_PER_PIXEL;
-constexpr float WORLD_HEIGHT = WINDOW_HEIGHT * METERS_PER_PIXEL;
-
 constexpr float CLEARANCE_TIE = 0.01f;
 
 Kinematics integrate(const Kinematics &kin, Commands commands,
