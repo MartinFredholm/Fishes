@@ -9,6 +9,11 @@ constexpr World WORLD = {WINDOW_WIDTH * METERS_PER_PIXEL,
 
 constexpr float GRID_CELL_SIZE = 1.0f; // [m]
 
+constexpr float WALL_BUFFER_DIST = 3.0f; // [m]
+
+constexpr SafetyParams SAFETY = {.wall_buffer_dist = WALL_BUFFER_DIST,
+                                 .safety_margin = 0.1f};
+
 constexpr HuntingParams SHARK_HUNTING = {.sight_range = 8.0f,
                                          .hunger_rate = 0.05f,
                                          .eat_distance = 0.3f,

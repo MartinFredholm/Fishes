@@ -121,9 +121,7 @@ constexpr Color CAUSTIC_COLOR = {200, 225, 255, 255};
 constexpr float SPAWN_MARGIN = 1.0f;
 constexpr float MAX_DT = 1.0f / 30.0f;
 
-constexpr float WALL_BUFFER_DIST = 3.0f;
 constexpr float SHARK_WALL_BUFFER_DIST = 1.5f;
-constexpr float SAFETY_MARGIN = 0.1f;
 constexpr float W_WALLS = 5.0f; // [m/s^2]
 constexpr float T_ALIGN = 0.3f;
 constexpr float T_CRUISE = 0.5f;
@@ -152,13 +150,7 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
 Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
                                  const MotionParams &params);
 
-Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
-                     const MotionParams &params);
-
 std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks);
-
-Commands safetyFilter(Commands cmd, const Kinematics &kin,
-                      const MotionParams &params);
 
 float advanceTailPhase(float phase, float v, float dt);
 
@@ -242,7 +234,8 @@ int main() {
             Vector2 a = desiredFishAcceleration(i, sharks_old, fish_old,
                                                 FISH_MOTION, grid);
             Commands cmd = getCommands(a, fish_old[i].kin, FISH_MOTION);
-            cmd = safetyFilter(cmd, fish_old[i].kin, FISH_MOTION);
+            cmd = safetyFilter(cmd, fish_old[i].kin, FISH_MOTION, SAFETY,
+                               WORLD);
             fish_new[i].kin = integrate(fish_old[i].kin, cmd, FISH_MOTION, dt);
             fish_new[i].tail_phase =
                 advanceTailPhase(fish_old[i].tail_phase, fish_new[i].kin.v, dt);
@@ -254,7 +247,8 @@ int main() {
             Commands cmd = getCommands(a, sharks_old[i].kin, SHARK_MOTION);
             cmd = avoidSharks(sharks_old[i].kin, cmd,
                               otherSharks(i, sharks_old), SHARK_MOTION);
-            cmd = safetyFilter(cmd, sharks_old[i].kin, SHARK_MOTION);
+            cmd = safetyFilter(cmd, sharks_old[i].kin, SHARK_MOTION, SAFETY,
+                               WORLD);
             sharks_new[i].kin =
                 integrate(sharks_old[i].kin, cmd, SHARK_MOTION, dt);
             sharks_new[i].body = updateSharkBody(
@@ -812,61 +806,4 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
         W_FLEE * Vector2Normalize(
                      fadeTowardWalls(a_flee, self.pos, params.wall_clearance));
     return a_des;
-}
-Commands getCommands(const Vector2 &a_des_world, const Kinematics &kin,
-                     const MotionParams &params) {
-    Vector2 v_des = kin.v * kin.heading + a_des_world * params.tau;
-
-    float phi_des = std::atan2(-v_des.y, v_des.x);
-    float e_phi = Wrap(phi_des - kin.phi, -PI, PI);
-
-    float r_cmd = Clamp(params.K_phi * e_phi, -params.r_max, params.r_max);
-    float v_cmd =
-        Clamp(std::hypot(v_des.x, v_des.y), params.v_min, params.v_max);
-    return {v_cmd, r_cmd};
-};
-
-float circleClearance(Vector2 c, float R, float wall_clearance) {
-    return std::min({c.x - R, WORLD_WIDTH - c.x - R, c.y - R,
-                     WORLD_HEIGHT - c.y - R}) -
-           wall_clearance;
-}
-
-Vector2 nearWallNormal(Vector2 p, float clearance) {
-    float buffer = WALL_BUFFER_DIST + clearance;
-    Vector2 n{0, 0};
-    if (p.x < buffer)
-        n.x += 1;
-    if (p.x > WORLD_WIDTH - buffer)
-        n.x -= 1;
-    if (p.y < buffer)
-        n.y += 1;
-    if (p.y > WORLD_HEIGHT - buffer)
-        n.y -= 1;
-    return n;
-}
-
-Commands safetyFilter(Commands cmd, const Kinematics &kin,
-                      const MotionParams &params) {
-    Vector2 fwd = kin.heading;
-    Vector2 left = {fwd.y, -fwd.x};
-    float R = kin.v / params.r_max;
-    float margin = kin.v * params.T_r + SAFETY_MARGIN;
-
-    float clearPos =
-        circleClearance(kin.pos + left * R, R, params.wall_clearance);
-    float clearNeg =
-        circleClearance(kin.pos - left * R, R, params.wall_clearance);
-
-    Vector2 n = nearWallNormal(kin.pos, params.wall_clearance);
-    bool heading_out = Vector2DotProduct(fwd, n) > 0.0f;
-    if (heading_out || std::max(clearPos, clearNeg) >= margin)
-        return cmd;
-    float turn;
-    if (std::abs(clearPos - clearNeg) < CLEARANCE_TIE)
-        turn = (kin.r >= 0.0f) ? 1.0f : -1.0f;
-    else
-        turn = (clearPos > clearNeg) ? 1.0f : -1.0f;
-
-    return {std::min(cmd.v_cmd, params.v_cruise), turn * params.r_max};
 }
