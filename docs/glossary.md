@@ -39,14 +39,22 @@ _Not to be confused with_: shark body, which is animation but feeds the body lin
 **Config**: `config.h`, the one place for tuning values. It holds every parameter value of the simulation, the drawing and the main loop, plus shark avoidance's horizon, margin and prediction step. It is the developer's file, not something users edit.
 _Not to be confused with_: user settings.
 
-**World**: `World` in `world.h`, the world size in meters. World frame, y down, origin at the top-left corner. It is passed as a parameter to the grid, steering, control and shark avoidance. Only `main.cpp` reads the config's `WORLD`.
+**World**: `World` in `world.h`, the world size in meters. World frame, y down, origin at the top-left corner. It is passed as a parameter to the grid, steering, control and shark avoidance. It is a run-time value: the window size times the scale (`worldForWindow`). `main` recomputes it when the window is resized.
+
+**Parameter set**: `ParameterSet` in `parameter_set.h` holds every parameter struct the frame step uses. The config's `DEFAULT_PARAMETERS` builds it, and `applyToParameters` overrides the fields the user settings name.
+
+**Frame step**: `stepFrame` in `frame.h` simulates and then draws one frame. The app and the frame probe both call it, so neither copies the main loop. The caller clamps dt to `MAX_DT`.
 
 **Parameter struct**: One struct per concern (`HuntingParams`, `SafetyParams`, `FishSteeringParams`, `SharkSteeringParams`, the drawing `…Params`), defined in the module that uses it. Its values live in the config. Functions read tuning only through these structs.
 
-**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the program writes it with the defaults. Values not in the file come from the config.
+**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the program writes it with the defaults. Values not in the file come from the config. Their table, `USER_SETTINGS`, is in the config. A bad value falls back to its default or the nearest bound, so the program always starts. Warnings appear as `# warning:` lines at the top of the file, and in an overlay for a few seconds at startup. The shark sight range sets both the hunting and the steering sight range.
 _Not to be confused with_: config.
 
 **Scale**: Meters per screen point. It is set once at startup: the default scale, 0.02 m/pt, unless the fish cap is reached on a big screen; then it shrinks so the world holds only the fish cap's area, and fish and sharks are drawn bigger. When the window is resized, the scale stays and the world grows or shrinks with the window. A screen point is a pixel at the OS's display scaling, not a physical pixel.
+
+**Screen layout**: `screenLayout` in `screen_layout.h`, raylib-free. It takes the main monitor's size in points and `LayoutParams`, and returns the scale, world and fish and shark counts. It runs once at startup, from the monitor, not the window. On the notched built-in display the fullscreen window is 1512 × 945 pt, but the counts come from 982 pt.
+
+**Keep inside**: `keepInside` in the simulation module. It moves each fish position and shark nose back inside the world, inset by its wall clearance. A moved shark is translated as a whole: nose path, spine and body line. It is called on resize.
 
 **Fish density**: Fish per square meter of world. The fish count is the world area times the fish density, up to the fish cap.
 
@@ -61,6 +69,10 @@ _Not to be confused with_: screensaver mode.
 
 **Screensaver mode**: The program started by the OS as the installed screensaver: a `.saver` bundle on macOS, a `.scr` on Windows.
 _Not to be confused with_: standalone mode.
+
+**Fullscreen reached**: Cocoa's `NSWindowDidEnterFullScreenNotification`, or `FULLSCREEN_TIMEOUT` if the notification never comes. It is not detected from the window size: the window has its final size before the animation ends.
+
+**Frame probe**: The `frame_probe` target. It opens the real fullscreen window and uses the config defaults, not the user settings. `layoutReachingFishCap` makes it reach the fish cap on any screen. It prints the fish and shark counts and the mean frame time.
 
 ## Shark body
 
