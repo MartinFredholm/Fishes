@@ -2,12 +2,10 @@
 
 #include "kinematics.h"
 #include "motion.h"
+#include "world.h"
 #include <vector>
 
-constexpr float SHARK_AVOID_HORIZON = 4.0f;
-constexpr float SHARK_AVOID_MARGIN = 1.6f;
 constexpr float SHARK_CONTACT_DISTANCE = 0.36f;
-constexpr float SHARK_AVOID_DT = 1.0f / 30.0f;
 
 struct OtherShark {
     Kinematics kin;
@@ -18,4 +16,4 @@ struct OtherShark {
 // swimming direction. others does not contain the shark itself.
 Commands avoidSharks(const Kinematics &self, Commands commanded,
                      const std::vector<OtherShark> &others,
-                     const MotionParams &params);
+                     const MotionParams &params, World world);

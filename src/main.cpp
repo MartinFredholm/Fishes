@@ -71,7 +71,8 @@ int main() {
                                                  SHARK_STEERING, WORLD);
             Commands cmd = getCommands(a, sharks_old[i].kin, SHARK_MOTION);
             cmd = avoidSharks(sharks_old[i].kin, cmd,
-                              otherSharks(i, sharks_old), SHARK_MOTION);
+                              otherSharks(i, sharks_old), SHARK_MOTION,
+                              WORLD);
             cmd = safetyFilter(cmd, sharks_old[i].kin, SHARK_MOTION, SAFETY,
                                WORLD);
             sharks_new[i].kin =
