@@ -413,3 +413,22 @@ void drawBloodCloud(const BloodCloud &cloud, const BloodParams &blood,
                     radius * puff.radius_scale / view.meters_per_pixel, color);
     }
 }
+
+void drawWarningOverlay(const std::vector<std::string> &lines,
+                        const WarningOverlayParams &overlay) {
+    if (lines.empty())
+        return;
+    int widest = 0;
+    for (const std::string &line : lines)
+        widest = std::max(widest, MeasureText(line.c_str(), overlay.font_size));
+    int line_height = overlay.font_size + overlay.line_spacing;
+    int height = (int)lines.size() * line_height - overlay.line_spacing;
+    DrawRectangle(overlay.margin, overlay.margin, widest + 2 * overlay.padding,
+                  height + 2 * overlay.padding, overlay.background);
+    int y = overlay.margin + overlay.padding;
+    for (const std::string &line : lines) {
+        DrawText(line.c_str(), overlay.margin + overlay.padding, y,
+                 overlay.font_size, overlay.text_color);
+        y += line_height;
+    }
+}

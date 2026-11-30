@@ -388,3 +388,86 @@ TEST_CASE("review: a fish cap integer too large to hold takes the nearest bound 
         CHECK(parsed.warnings.size() == 1);
     }
 }
+
+TEST_CASE("writing warnings puts each as a # warning: line at the top, in "
+          "order") {
+    std::string text = "# a comment\nfish_cap = 50000\n";
+    std::vector<std::string> warnings = {"first problem", "second problem"};
+
+    std::vector<std::string> lines = linesOf(withWarnings(text, warnings));
+
+    REQUIRE(lines.size() >= 2);
+    CHECK(lines[0] == "# warning: first problem");
+    CHECK(lines[1] == "# warning: second problem");
+}
+
+TEST_CASE("writing warnings removes the previous warning lines") {
+    std::string text = "# warning: old problem\n"
+                       "# warning: another old problem\n"
+                       "fish_cap = 50000\n";
+
+    std::string written = withWarnings(text, {"new problem"});
+
+    CHECK_FALSE(contains(written, "old problem"));
+    CHECK(linesOf(written) ==
+          std::vector<std::string>{"# warning: new problem",
+                                   "fish_cap = 50000"});
+}
+
+TEST_CASE("writing warnings keeps every other line unchanged and in order") {
+    std::string others = "# Fishes settings\n"
+                         "\n"
+                         "  fish_cap = 50000  \n"
+                         "separation=3\r\n"
+                         "# a note about # warning: in a comment\n"
+                         "cohesion = 1";
+    std::string text = "# warning: old problem\n" + others;
+
+    std::string written = withWarnings(text, {"new problem"});
+
+    CHECK(written == "# warning: new problem\n" + others);
+}
+
+TEST_CASE("writing the same warnings twice gives the same text as once") {
+    std::vector<std::string> warnings = {"first problem", "second problem"};
+    for (const std::string &text : std::vector<std::string>
+         {"", "fish_cap = 50000\n", "# warning: old problem\nfish_cap = 1",
+          defaultsText(TABLE)}) {
+        CAPTURE(text);
+        std::string once = withWarnings(text, warnings);
+
+        CHECK(withWarnings(once, warnings) == once);
+    }
+}
+
+TEST_CASE("writing no warnings removes the old warning lines") {
+    std::string others = "# Fishes settings\nfish_cap = 500\n";
+    std::string text = "# warning: old problem\n" + others;
+
+    CHECK(withWarnings(text, {}) == others);
+    CHECK(withWarnings(others, {}) == others);
+}
+
+TEST_CASE("review: writing warnings removes old warning lines anywhere, "
+          "including a last line without a newline") {
+    std::string text = "fish_cap = 500\n"
+                       "# warning: in the middle\n"
+                       "separation = 3\n"
+                       "# warning: at the end";
+
+    CHECK(withWarnings(text, {"new problem"}) ==
+          "# warning: new problem\nfish_cap = 500\nseparation = 3\n");
+}
+
+TEST_CASE("review: settings text with warnings written parses like the "
+          "original") {
+    std::string text = "fish_cap = 50000\nseparation = abc\nfoo = 1\n";
+    ParsedSettings original = parseSettings(text, TABLE);
+    REQUIRE_FALSE(original.warnings.empty());
+
+    ParsedSettings rewritten =
+        parseSettings(withWarnings(text, original.warnings), TABLE);
+
+    CHECK(rewritten.values == original.values);
+    CHECK(rewritten.warnings == original.warnings);
+}

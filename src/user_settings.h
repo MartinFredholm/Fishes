@@ -46,6 +46,9 @@ std::string defaultsText(const SettingsTable &table);
 ParsedSettings parseSettings(const std::string &text,
                              const SettingsTable &table);
 
+std::string withWarnings(const std::string &text,
+                         const std::vector<std::string> &warnings);
+
 LayoutParams applyToLayout(const SettingValues &values, LayoutParams layout);
 
 ParameterSet applyToParameters(const SettingValues &values,

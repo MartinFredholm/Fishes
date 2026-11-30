@@ -10,6 +10,8 @@
 
 namespace {
 
+constexpr std::string_view WARNING_MARKER = "# warning:";
+
 std::string numberText(float value) {
     constexpr int SHORTEST_PRECISION = 6;
     constexpr int ROUND_TRIP_PRECISION = 9;
@@ -127,6 +129,21 @@ ParsedSettings parseSettings(const std::string &text,
                 std::to_string(times_set[i]) + " times, using the last value " +
                 numberText(parsed.values[i]));
     return parsed;
+}
+
+std::string withWarnings(const std::string &text,
+                         const std::vector<std::string> &warnings) {
+    std::string result;
+    for (const std::string &warning : warnings)
+        result += std::string(WARNING_MARKER) + " " + warning + "\n";
+    for (size_t start = 0; start < text.size();) {
+        size_t end = std::min(text.find('\n', start), text.size() - 1) + 1;
+        std::string_view line(text.data() + start, end - start);
+        if (!line.starts_with(WARNING_MARKER))
+            result += line;
+        start = end;
+    }
+    return result;
 }
 
 LayoutParams applyToLayout(const SettingValues &values, LayoutParams layout) {

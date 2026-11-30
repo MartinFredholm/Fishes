@@ -16,4 +16,5 @@ struct ParameterSet {
     FishLookParams fish_look;
     SharkLookParams shark_look;
     BloodParams blood;
+    WarningOverlayParams warning_overlay;
 };
