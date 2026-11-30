@@ -142,3 +142,21 @@ _Not to be confused with_: Release build, CMake's optimized build type, which `f
 
 **Release**: A version of Fishes published on the GitHub repository's Releases page: a tag `vX.Y.Z` matching the CMake project version, and a `.zip` of `Fishes.app` from the distribution build.
 _Not to be confused with_: Release build.
+
+**Distribution check**: The `distribution_check` target, which runs `distribution/check.sh` on the built app and `.zip`. It prints pass or FAIL per check and exits non-zero if any fails. Its expected values (architectures, CPU baselines, minimum macOS, bundle identifier, bundle files) are written in the script, independent of the build, so a wrong value in the build is caught. A new architecture or bundle file must be added there too.
+
+**CPU baseline**: The CPU flag of the targets compiled with `-ffast-math`, set by the cache variable `FISHES_CPU_FLAGS`. The development build uses `-mcpu=native`. The distribution build uses `-mcpu=apple-m1` for arm64 and `-march=ivybridge` for x86_64.
+
+**Minimum macOS**: 11.0. The executable's slices and every object of the static raylib and libomp archives declare it.
+
+**Version**: `project(Fishes VERSION X.Y.Z)` in the top-level `CMakeLists.txt` is the only source. A `vX.Y.Z` tag on `HEAD` must equal it.
+
+**Bundle identifier**: `io.github.martinfredholm.fishes`. Fixed: changing it makes macOS treat the app as a new one, so friends must approve it again.
+
+## Icon
+
+**Icon spine**: `iconSpine(node_count, length, curve_depth)`, raylib-free. Meters, nose at node 0 = (0, 0), y down, chord along +x. `curve_depth` is in radians: each segment's angle to the chord is depth · cos(2π·s) at the segment's middle s. The spine is an S, point-symmetric about its middle, and straight at depth zero.
+
+**Icon placement**: `fitToIcon(shape, side, margin)`. pixel = meters · scale + offset. It centres the whole `BodyShape` (outline, rigid parts, eye bumps, dorsal fins) in the icon square, with its longer extent filling the square inset by the margin.
+
+**Icon tool**: The `icon_tool` target, run by hand. It draws the shark with the drawing module's shark drawing at the ten macOS iconset sizes and runs `iconutil`. Its output, `resources/Fishes.icns`, is committed. The distribution build copies it and never runs the tool. Its look values are `ICON_LOOK` in the config.
