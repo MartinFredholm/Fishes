@@ -50,6 +50,12 @@ add_library(screen_layout STATIC src/screen_layout.cpp)
 target_include_directories(screen_layout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(screen_layout PRIVATE -Wall -Wextra)
 
+add_library(user_settings STATIC src/user_settings.cpp)
+target_include_directories(user_settings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(user_settings SYSTEM PUBLIC
+    $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_options(user_settings PRIVATE -Wall -Wextra)
+
 add_library(drawing STATIC src/drawing.cpp)
 target_include_directories(drawing PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(drawing PUBLIC shark_body raylib)
@@ -63,7 +69,7 @@ if(APPLE)
     target_link_options(native_fullscreen INTERFACE "SHELL:-framework AppKit")
 endif()
 
-add_library(app STATIC src/frame.cpp src/app_window.cpp)
+add_library(app STATIC src/frame.cpp src/app_window.cpp src/settings_file.cpp)
 if(APPLE)
     target_link_libraries(app PRIVATE native_fullscreen)
 endif()
@@ -78,6 +84,7 @@ target_link_libraries(
     shark_body
     motion
     screen_layout
+    user_settings
     raylib
     OpenMP::OpenMP_CXX
 )
@@ -97,9 +104,10 @@ add_executable(
     tests/grid_tests.cpp tests/hunting_tests.cpp tests/control_tests.cpp
     tests/fish_steering_tests.cpp tests/shark_steering_tests.cpp
     tests/screen_layout_tests.cpp tests/keep_inside_tests.cpp
+    tests/user_settings_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
 target_link_libraries(shark_body_tests simulation shark_avoidance shark_body motion
-                      screen_layout)
+                      screen_layout user_settings)
 add_test(NAME shark_body_tests COMMAND shark_body_tests)

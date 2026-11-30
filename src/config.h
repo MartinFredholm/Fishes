@@ -7,6 +7,7 @@
 #include "screen_layout.h"
 #include "shark_body.h"
 #include "simulation.h"
+#include "user_settings.h"
 
 constexpr LayoutParams LAYOUT = {.default_scale = 0.02f,
                                  .fish_density = 8.5f,
@@ -158,3 +159,49 @@ constexpr ParameterSet DEFAULT_PARAMETERS = {.fish_motion = FISH_MOTION,
                                              .fish_look = FISH_LOOK,
                                              .shark_look = SHARK_LOOK,
                                              .blood = BLOOD};
+
+constexpr SettingsTable USER_SETTINGS = [] {
+    SettingsTable table{};
+    table[FISH_DENSITY] = {"fish_density", LAYOUT.fish_density, 1.0f, 30.0f,
+                           false, "Fish per square meter of sea [fish/m^2]"};
+    table[FISH_CAP] = {"fish_cap", (float)LAYOUT.fish_cap, 100.0f, 20000.0f,
+                       true,
+                       "Largest number of fish. On a bigger screen the fish "
+                       "are drawn bigger instead [whole fish]"};
+    table[SHARK_RATIO] = {"shark_ratio", (float)LAYOUT.shark_ratio, 500.0f,
+                          20000.0f, false,
+                          "Fish per shark, rounded up to whole sharks [fish]"};
+    table[SEPARATION] = {"separation", FISH_STEERING.w_separation, 0.0f, 10.0f,
+                         false,
+                         "How strongly fish push away from neighbours inside "
+                         "the comfort range [m/s^2]"};
+    table[COHESION] = {"cohesion", FISH_STEERING.w_coherence, 0.0f, 10.0f,
+                       false,
+                       "How strongly fish steer toward the neighbours they "
+                       "see [1/s^2]"};
+    table[ALIGNMENT_TIME] = {"alignment_time", FISH_STEERING.T_align, 0.05f,
+                             5.0f, false,
+                             "Time a fish takes to match its neighbours' "
+                             "velocity; shorter is tighter [s]"};
+    table[FISH_SIGHT_RANGE] = {"fish_sight_range", FISH_STEERING.sight_range,
+                               0.1f, 3.0f, false,
+                               "How far a fish sees its neighbours [m]"};
+    table[COMFORT_RANGE] = {"comfort_range", FISH_STEERING.comfort_range,
+                            0.05f, 2.0f, false,
+                            "Distance below which fish push apart [m]"};
+    table[FLEE_STRENGTH] = {"flee_strength", FISH_STEERING.w_flee, 0.0f,
+                            10.0f, false,
+                            "How strongly fish flee from sharks [m/s^2]"};
+    table[FLEE_RANGE] = {"flee_range", FISH_STEERING.flee_range, 0.0f, 10.0f,
+                         false,
+                         "Distance from a shark's body at which fish start to "
+                         "flee [m]"};
+    table[CHASE_STRENGTH] = {"chase_strength", SHARK_STEERING.w_chase, 0.0f,
+                             10.0f, false,
+                             "How strongly a hungry shark chases its target "
+                             "[m/s^2]"};
+    table[SHARK_SIGHT_RANGE] = {"shark_sight_range", SHARK_HUNTING.sight_range,
+                                1.0f, 20.0f, false,
+                                "How far a shark sees fish to hunt [m]"};
+    return table;
+}();
