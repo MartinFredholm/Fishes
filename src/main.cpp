@@ -1,3 +1,4 @@
+#include "config.h"
 #include "kinematics.h"
 #include "motion.h"
 #include "raylib.h"
@@ -5,6 +6,7 @@
 #include "rlgl.h"
 #include "shark_avoidance.h"
 #include "shark_body.h"
+#include "simulation.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -135,13 +137,6 @@ constexpr float W_SHARK_SEPARATION = 4.0f; // [m/s^2]
 constexpr float W_FLEE = 3.0f;             // [m/s^2]
 constexpr float W_CHASE = 3.0f;            // [m/s^2]
 
-struct Fish {
-    Kinematics kin;
-    bool dead;
-    float tail_phase;
-    Color color;
-};
-
 struct BloodPuff {
     Vector2 direction;
     float spread_scale;
@@ -152,68 +147,6 @@ struct BloodCloud {
     Vector2 pos;
     float age;
     std::array<BloodPuff, BLOOD_PUFFS> puffs;
-};
-
-struct Target {
-    int index;
-    Vector2 relative_pos;
-    float distance;
-};
-
-struct Hunger {
-    float value;
-    float time;
-};
-
-struct Shark {
-    Kinematics kin;
-    Target target{-1, {0, 0}, 0};
-    Hunger hunger;
-    SharkBody body;
-};
-
-constexpr float GRID_CELL_SIZE = 1.0f;
-constexpr int GX = (int)(WORLD_WIDTH / GRID_CELL_SIZE) + 1;
-constexpr int GY = (int)(WORLD_HEIGHT / GRID_CELL_SIZE) + 1;
-
-struct Grid {
-    std::vector<int> cell_start = std::vector<int>(GX * GY + 1);
-    std::vector<int> fill = std::vector<int>(GX * GY);
-    std::vector<int> fish_by_cell;
-
-    static int cx(float x) {
-        return std::clamp((int)(x / GRID_CELL_SIZE), 0, GX - 1);
-    }
-    static int cy(float y) {
-        return std::clamp((int)(y / GRID_CELL_SIZE), 0, GY - 1);
-    }
-
-    void build(const std::vector<Fish> &fish) {
-        std::fill(cell_start.begin(), cell_start.end(), 0);
-        fish_by_cell.resize(fish.size());
-        for (const Fish &f : fish)
-            cell_start[cy(f.kin.pos.y) * GX + cx(f.kin.pos.x) + 1]++;
-        for (int c = 0; c < GX * GY; ++c)
-            cell_start[c + 1] += cell_start[c];
-        std::copy(cell_start.begin(), cell_start.end() - 1, fill.begin());
-        for (int i = 0; i < (int)fish.size(); ++i) {
-            const Vector2 &p = fish[i].kin.pos;
-            fish_by_cell[fill[cy(p.y) * GX + cx(p.x)]++] = i;
-        }
-    }
-
-    template <class F>
-    void forFishInCellsAround(Vector2 p, float radius, F &&f) const {
-        int cell_reach = (int)std::ceil(radius / GRID_CELL_SIZE);
-        int x0 = cx(p.x), y0 = cy(p.y);
-        for (int y = std::max(y0 - cell_reach, 0);
-             y <= std::min(y0 + cell_reach, GY - 1); ++y)
-            for (int x = std::max(x0 - cell_reach, 0);
-                 x <= std::min(x0 + cell_reach, GX - 1); ++x)
-                for (int k = cell_start[y * GX + x];
-                     k < cell_start[y * GX + x + 1]; ++k)
-                    f(fish_by_cell[k]);
-    }
 };
 
 Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
@@ -306,7 +239,7 @@ int main() {
         s.body = seedSharkBody(s.kin, SHARK_BODY);
     }
 
-    Grid grid;
+    Grid grid(WORLD, GRID_CELL_SIZE);
 
     while (!WindowShouldClose()) {
         float dt = std::min(GetFrameTime(), MAX_DT);

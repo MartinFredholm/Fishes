@@ -19,29 +19,35 @@ if(APPLE AND NOT OpenMP_ROOT)
 endif()
 find_package(OpenMP REQUIRED)
 
-add_library(shark_body STATIC shark_body.cpp)
-target_include_directories(shark_body PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library(shark_body STATIC src/shark_body.cpp)
+target_include_directories(shark_body PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # Headers only (Vector2, inline raymath): not linking raylib keeps the tests
 # free of the window library and fails the link if the body module calls it.
 target_include_directories(shark_body SYSTEM PUBLIC
     $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_options(shark_body PRIVATE -Wall -Wextra)
 
-add_library(motion STATIC motion.cpp)
-target_include_directories(motion PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library(motion STATIC src/motion.cpp)
+target_include_directories(motion PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_include_directories(motion SYSTEM PUBLIC
     $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_options(motion PRIVATE -Wall -Wextra)
 
-add_library(shark_avoidance STATIC shark_avoidance.cpp)
-target_include_directories(shark_avoidance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+add_library(shark_avoidance STATIC src/shark_avoidance.cpp)
+target_include_directories(shark_avoidance PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(shark_avoidance PUBLIC shark_body motion)
 target_compile_options(shark_avoidance PRIVATE -Wall -Wextra)
 
-add_executable(fishes fishes.cpp)
+add_library(simulation STATIC src/simulation.cpp)
+target_include_directories(simulation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(simulation PUBLIC shark_body motion)
+target_compile_options(simulation PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+
+add_executable(fishes src/main.cpp)
 target_compile_options(fishes PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
 target_link_libraries(
     fishes
+    simulation
     shark_avoidance
     shark_body
     motion
@@ -57,8 +63,9 @@ add_executable(
     tests/body_line_tests.cpp tests/motion_tests.cpp
     tests/shark_avoidance_tests.cpp tests/system_tests.cpp
     tests/turn_glide_tests.cpp tests/dorsal_fin_tests.cpp
+    tests/grid_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
-target_link_libraries(shark_body_tests shark_avoidance shark_body motion)
+target_link_libraries(shark_body_tests simulation shark_avoidance shark_body motion)
 add_test(NAME shark_body_tests COMMAND shark_body_tests)
