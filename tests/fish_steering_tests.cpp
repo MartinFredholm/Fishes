@@ -92,7 +92,7 @@ MotionParams withWallClearance(float clearance) {
 
 } // namespace
 
-TEST_CASE("R12: wall repulsion is zero farther than the buffer plus the wall "
+TEST_CASE("wall repulsion is zero farther than the buffer plus the wall "
           "clearance from every wall") {
     FishSteeringParams p = only(&FishSteeringParams::w_walls);
     for (float clearance : {0.0f, 0.5f}) {
@@ -114,7 +114,7 @@ TEST_CASE("R12: wall repulsion is zero farther than the buffer plus the wall "
     }
 }
 
-TEST_CASE("R12: wall repulsion points away from the nearer wall and rises "
+TEST_CASE("wall repulsion points away from the nearer wall and rises "
           "linearly from 0 at the buffer to W_WALLS at the wall clearance") {
     FishSteeringParams p = only(&FishSteeringParams::w_walls);
     float buffer = p.wall_buffer_dist;
@@ -139,7 +139,7 @@ TEST_CASE("R12: wall repulsion points away from the nearer wall and rises "
     }
 }
 
-TEST_CASE("R12: in a corner each axis points away from its nearer wall") {
+TEST_CASE("in a corner each axis points away from its nearer wall") {
     FishSteeringParams p = only(&FishSteeringParams::w_walls);
     float dx = 0.3f * p.wall_buffer_dist;
     float dy = 0.6f * p.wall_buffer_dist;
@@ -170,7 +170,7 @@ float angleBetween(Vector2 a, Vector2 b) {
 
 } // namespace
 
-TEST_CASE("R13: a fish behind the shark flees at W_FLEE away from the "
+TEST_CASE("a fish behind the shark flees at W_FLEE away from the "
           "nearest point on the body line") {
     float w = WEIGHTED.w_flee;
     float tail_x = NOSE.x - L;
@@ -195,7 +195,7 @@ TEST_CASE("R13: a fish behind the shark flees at W_FLEE away from the "
     }
 }
 
-TEST_CASE("R13: the flee is the same size for any shark heading") {
+TEST_CASE("the flee is the same size for any shark heading") {
     float w = WEIGHTED.w_flee;
     Vector2 centre = {STEER_WORLD.width / 2, STEER_WORLD.height / 2};
     for (float phi = 0.0f; phi < 2 * PI; phi += 0.4f) {
@@ -210,7 +210,7 @@ TEST_CASE("R13: the flee is the same size for any shark heading") {
     }
 }
 
-TEST_CASE("R13: no flee without a body line within the flee range") {
+TEST_CASE("no flee without a body line within the flee range") {
     float range = WEIGHTED.flee_range;
     Shark shark = sharkAt(NOSE, EAST);
     for (Vector2 fish : {Vector2{NOSE.x - L - range * 1.01f, NOSE.y},
@@ -256,7 +256,7 @@ float cross2(Vector2 a, Vector2 b) { return a.x * b.y - a.y * b.x; }
 
 } // namespace
 
-TEST_CASE("R14: at or beyond the escape range a fish ahead flees straight away "
+TEST_CASE("at or beyond the escape range a fish ahead flees straight away "
           "from the body line") {
     EscapeScene scene;
     float escape = WEIGHTED.escape_range;
@@ -269,7 +269,7 @@ TEST_CASE("R14: at or beyond the escape range a fish ahead flees straight away "
         }
 }
 
-TEST_CASE("R14: within the escape range the flee turns from the away direction "
+TEST_CASE("within the escape range the flee turns from the away direction "
           "toward the break direction on the fish's side") {
     EscapeScene scene;
     float escape = WEIGHTED.escape_range;
@@ -291,7 +291,7 @@ TEST_CASE("R14: within the escape range the flee turns from the away direction "
             }
 }
 
-TEST_CASE("R14: a closer fish on the same bearing is turned at least as far") {
+TEST_CASE("a closer fish on the same bearing is turned at least as far") {
     EscapeScene scene;
     float escape = WEIGHTED.escape_range;
     for (float bearing : {0.3f, -0.6f, 1.2f, -1.5f}) {
@@ -310,7 +310,7 @@ TEST_CASE("R14: a closer fish on the same bearing is turned at least as far") {
     }
 }
 
-TEST_CASE("R14: mirroring the fish across the shark's path mirrors the flee") {
+TEST_CASE("mirroring the fish across the shark's path mirrors the flee") {
     EscapeScene scene;
     for (float theta : {0.2f, 0.7f, 1.2f, 2.0f, 2.8f})
         for (float d : {0.3f, 1.0f, 1.8f, 2.6f}) {
@@ -368,7 +368,7 @@ float shareIntoWall(Wall wall, Vector2 a) {
 
 } // namespace
 
-TEST_CASE("R15: within the wall buffer the flee has a smaller share into the "
+TEST_CASE("within the wall buffer the flee has a smaller share into the "
           "wall than outside it") {
     float buffer = WEIGHTED.wall_buffer_dist;
     for (float clearance : {0.0f, 0.5f})
@@ -388,7 +388,7 @@ TEST_CASE("R15: within the wall buffer the flee has a smaller share into the "
         }
 }
 
-TEST_CASE("R15: at the wall clearance the flee has no component into the wall "
+TEST_CASE("at the wall clearance the flee has no component into the wall "
           "and keeps the size W_FLEE") {
     for (float clearance : {0.0f, 0.5f})
         for (Wall wall : ALL_WALLS) {
@@ -401,7 +401,7 @@ TEST_CASE("R15: at the wall clearance the flee has no component into the wall "
         }
 }
 
-TEST_CASE("R15: within the wall buffer a flee with a component left keeps the "
+TEST_CASE("within the wall buffer a flee with a component left keeps the "
           "size W_FLEE") {
     float buffer = WEIGHTED.wall_buffer_dist;
     for (float clearance : {0.0f, 0.5f})
@@ -418,7 +418,7 @@ TEST_CASE("R15: within the wall buffer a flee with a component left keeps the "
             }
 }
 
-TEST_CASE("R15: a flee pushed straight into a wall at the wall clearance is "
+TEST_CASE("a flee pushed straight into a wall at the wall clearance is "
           "zero") {
     for (float clearance : {0.0f, 0.5f})
         for (Wall wall : ALL_WALLS) {
@@ -446,7 +446,7 @@ Vector2 velocity(const Fish &f) { return f.kin.heading * f.kin.v; }
 
 } // namespace
 
-TEST_CASE("R16: separation points away from a neighbour within the comfort "
+TEST_CASE("separation points away from a neighbour within the comfort "
           "range") {
     FishSteeringParams p = only(&FishSteeringParams::w_separation);
     for (float angle : {0.0f, 1.0f, 2.5f, 4.0f})
@@ -461,7 +461,7 @@ TEST_CASE("R16: separation points away from a neighbour within the comfort "
         }
 }
 
-TEST_CASE("R16: separation points away from each of two neighbours") {
+TEST_CASE("separation points away from each of two neighbours") {
     FishSteeringParams p = only(&FishSteeringParams::w_separation);
     Vector2 rel1 = unitAt(0.2f) * (0.3f * p.comfort_range);
     Vector2 rel2 = unitAt(1.9f) * (0.7f * p.comfort_range);
@@ -474,7 +474,7 @@ TEST_CASE("R16: separation points away from each of two neighbours") {
     CHECK(away_from_2 > 0.0f);
 }
 
-TEST_CASE("R16: separation is zero beyond the comfort range") {
+TEST_CASE("separation is zero beyond the comfort range") {
     FishSteeringParams p = only(&FishSteeringParams::w_separation);
     for (float d : {1.01f * p.comfort_range,
                     0.5f * (p.comfort_range + p.sight_range),
@@ -486,7 +486,7 @@ TEST_CASE("R16: separation is zero beyond the comfort range") {
     }
 }
 
-TEST_CASE("R16: cohesion is W_COHERENCE times the mean relative position of "
+TEST_CASE("cohesion is W_COHERENCE times the mean relative position of "
           "the neighbours within sight range") {
     FishSteeringParams p = only(&FishSteeringParams::w_coherence);
     float sight = p.sight_range;
@@ -504,7 +504,7 @@ TEST_CASE("R16: cohesion is W_COHERENCE times the mean relative position of "
     checkVector(steer(fish, {}, p), sum * (p.w_coherence / near.size()));
 }
 
-TEST_CASE("R16: alignment is the mean neighbour velocity minus the own "
+TEST_CASE("alignment is the mean neighbour velocity minus the own "
           "velocity over T_ALIGN") {
     FishSteeringParams p = unweighted();
     std::vector<Fish> fish = {
@@ -516,7 +516,7 @@ TEST_CASE("R16: alignment is the mean neighbour velocity minus the own "
     checkVector(steer(fish, {}, p), (mean - velocity(fish[0])) / p.T_align);
 }
 
-TEST_CASE("R16: cruise is heading times (v_cruise - v) over T_CRUISE") {
+TEST_CASE("cruise is heading times (v_cruise - v) over T_CRUISE") {
     FishSteeringParams p = unweighted();
     for (float v : {FISH.v_min, 0.5f * FISH.v_cruise, 1.5f * FISH.v_cruise,
                     FISH.v_max}) {
@@ -527,7 +527,7 @@ TEST_CASE("R16: cruise is heading times (v_cruise - v) over T_CRUISE") {
     }
 }
 
-TEST_CASE("R16: dead fish, the fish itself and fish beyond the sight range "
+TEST_CASE("dead fish, the fish itself and fish beyond the sight range "
           "are never neighbours") {
     FishSteeringParams p = only(&FishSteeringParams::w_coherence);
     float sight = p.sight_range;

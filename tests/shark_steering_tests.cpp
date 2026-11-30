@@ -67,7 +67,7 @@ void checkPointsAlong(Vector2 a, Vector2 direction) {
 
 } // namespace
 
-TEST_CASE("R17: shark separation points away from the nearest point on the "
+TEST_CASE("shark separation points away from the nearest point on the "
           "other shark's body line, measured from the nose") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_separation);
     float comfort = p.comfort_range;
@@ -96,7 +96,7 @@ TEST_CASE("R17: shark separation points away from the nearest point on the "
     }
 }
 
-TEST_CASE("R17: shark separation is zero when the nose is beyond the comfort "
+TEST_CASE("shark separation is zero when the nose is beyond the comfort "
           "range, even if the shark's own body is closer") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_separation);
     float comfort = p.comfort_range;
@@ -122,7 +122,7 @@ TEST_CASE("R17: shark separation is zero when the nose is beyond the comfort "
     }
 }
 
-TEST_CASE("R17: shark separation points away from each of two other sharks") {
+TEST_CASE("shark separation points away from each of two other sharks") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_separation);
     float comfort = p.comfort_range;
     Vector2 nose = MIDDLE;
@@ -141,7 +141,7 @@ TEST_CASE("R17: shark separation points away from each of two other sharks") {
     CHECK(cross2(away_a, acc) / det > 0.0f);
 }
 
-TEST_CASE("R17: a shark alone gets no separation") {
+TEST_CASE("a shark alone gets no separation") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_separation);
     for (float phi : {0.0f, 1.7f, 4.0f}) {
         CAPTURE(phi);
@@ -149,7 +149,7 @@ TEST_CASE("R17: a shark alone gets no separation") {
     }
 }
 
-TEST_CASE("R17: wall repulsion is zero farther than the shark wall buffer plus "
+TEST_CASE("wall repulsion is zero farther than the shark wall buffer plus "
           "the wall clearance from every wall") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_walls);
     for (float clearance : {0.0f, 0.6f}) {
@@ -171,7 +171,7 @@ TEST_CASE("R17: wall repulsion is zero farther than the shark wall buffer plus "
     }
 }
 
-TEST_CASE("R17: wall repulsion points away from the nearer wall and rises "
+TEST_CASE("wall repulsion points away from the nearer wall and rises "
           "linearly from 0 at the shark wall buffer to W_WALLS at the wall "
           "clearance") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_walls);
@@ -217,7 +217,7 @@ Shark hungryShark(Vector2 nose, float hunger, Vector2 target_pos,
 
 } // namespace
 
-TEST_CASE("R18: the chase points toward the target with size W_CHASE times "
+TEST_CASE("the chase points toward the target with size W_CHASE times "
           "hunger times (1 - distance / sight range)") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_chase);
     float sight = p.sight_range;
@@ -239,7 +239,7 @@ TEST_CASE("R18: the chase points toward the target with size W_CHASE times "
     }
 }
 
-TEST_CASE("R18: the chase is zero with no target") {
+TEST_CASE("the chase is zero with no target") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_chase);
     Shark s = hungryShark(MIDDLE, 1.0f,
                           MIDDLE + unitAt(0.8f) * (0.4f * p.sight_range), -1);
@@ -248,7 +248,7 @@ TEST_CASE("R18: the chase is zero with no target") {
     CHECK(a.y == 0.0f);
 }
 
-TEST_CASE("R18: the chase is zero with zero hunger") {
+TEST_CASE("the chase is zero with zero hunger") {
     SharkSteeringParams p = only(&SharkSteeringParams::w_chase);
     Shark s = hungryShark(MIDDLE, 0.0f,
                           MIDDLE + unitAt(2.0f) * (0.4f * p.sight_range));

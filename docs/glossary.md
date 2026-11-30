@@ -16,7 +16,7 @@ _Not to be confused with_: body centre, which is what `kin.pos` means for fish.
 **Wall clearance**: `MotionParams::wall_clearance`, in meters. It moves the walls inward for one entity, in the wall repulsion, the flee wall fade and the safety filter. Shark: `SHARK_HALF_SPAN_AT_PECTORAL_TIPS`, so the drawn body stays inside the window. It is applied around `kin.pos`.
 _Not to be confused with_: `WALL_BUFFER_DIST`, the distance at which wall repulsion starts.
 
-**Flee**: A fish's steering term away from the sharks' body lines within `FISH_FLEE_RANGE`. Its direction comes from all sharks in range. Its strength is always `W_FLEE`, whatever the distance.
+**Flee**: A fish's steering term away from the sharks' body lines within `FishSteeringParams::flee_range`. Its direction comes from all sharks in range. Its strength is always `FishSteeringParams::w_flee`, whatever the distance.
 
 **Escape turn**: A fish ahead of a close shark breaks sideways instead of fleeing straight away. Each shark's flee direction bends toward the perpendicular of the shark's heading, on the side of the shark's path the fish is on. The bend grows with how far ahead of the shark the fish is and with closeness, from none at the escape range to full at contact. The escape range is set from the shark's turn radius at top speed, so the shark cannot follow the dodge.
 _Not to be confused with_: flee wall fade, which acts after the escape turn.
@@ -26,9 +26,11 @@ _Not to be confused with_: wall repulsion, which pushes away from the wall and d
 
 **Hunting**: A shark's target selection, hunger and eating. Target selection picks the closest live fish within sight range. Hunger rises once the eat duration has passed since the last meal and scales the chase. Eating kills the target when it is close and swimming the same way, and resets hunger.
 
+**Shark sight range**: The shark has one sight range. `SHARK_STEERING.sight_range` is defined as `SHARK_HUNTING.sight_range`, so target selection and the chase fall-off use the same value.
+
 ## Modules
 
-**Simulation module**: `simulation`, the raylib-free logic that moves fish and sharks: spatial grid, steering, control and hunting. It does not include the shark body or shark avoidance, which are their own modules.
+**Simulation module**: `simulation`, the raylib-free logic that moves fish and sharks: spatial grid, steering, control and hunting. It links the shark body module and uses shark avoidance's `OtherShark` type. It does not contain either; they are their own modules.
 _Not to be confused with_: drawing module.
 
 **Drawing module**: `drawing`, everything that only affects how things look: fish, shark, blood and seabed drawing, the fish tail phase and blood clouds. It never feeds back into the simulation.
@@ -36,6 +38,10 @@ _Not to be confused with_: shark body, which is animation but feeds the body lin
 
 **Config**: `config.h`, the one place for tuning values. It holds every parameter value of the simulation, the drawing and the main loop, plus shark avoidance's horizon, margin and prediction step. It is the developer's file, not something users edit.
 _Not to be confused with_: user settings.
+
+**World**: `World` in `world.h`, the world size in meters. World frame, y down, origin at the top-left corner. It is passed as a parameter to the grid, steering, control and shark avoidance. Only `main.cpp` reads the config's `WORLD`.
+
+**Parameter struct**: One struct per concern (`HuntingParams`, `SafetyParams`, `FishSteeringParams`, `SharkSteeringParams`, the drawing `…Params`), defined in the module that uses it. Its values live in the config. Functions read tuning only through these structs.
 
 **User settings**: The short list of values users will be allowed to change, chosen from the config. Not built yet.
 _Not to be confused with_: config.
@@ -59,7 +65,7 @@ _Not to be confused with_: spine, which is the drawn centreline with the body wa
 **Contact probe**: A headless copy of the main loop, kept outside the repo, that counts shark contacts. Set `N_SHARKS` (10, or 2), use a fixed dt of 1/60 s, and seed with `SetRandomSeed(seed)` for seeds 1–4. Run 120 s per seed and skip the first 5 s. Each frame, sample each segment of one body line at 11 points against the nearest point on the other body line. Count a shark contact each time a pair drops below 0.36 m. The rate is contacts per minute over the 115 s counted. Build each source with its own CMake target's flags.
 
 **Shark avoidance**: The hard step after a shark's steering, before the wall safety filter. It predicts the shark's own nose a few seconds ahead under three options, full left turn, straight and full right turn, against the other sharks' body lines moving straight at their current speed and against the walls. It takes over the commands when a contact is predicted. It predicts through the real `integrate` at a fixed step, so the prediction does not depend on the frame rate.
-_Not to be confused with_: shark separation, the soft steering term from `SHARK_COMFORT_RANGE` and `W_SHARK_SEPARATION`.
+_Not to be confused with_: shark separation, the soft steering term from `SharkSteeringParams::comfort_range` and `SharkSteeringParams::w_separation`.
 
 **Takeover**: Shark avoidance takes over when the commanded commands' predicted shark clearance is below `SHARK_AVOID_MARGIN`. It then returns full left, straight or full right at `v_min`, whichever scores best.
 
