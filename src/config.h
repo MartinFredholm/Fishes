@@ -27,7 +27,7 @@ constexpr float MAX_DT = 1.0f / 30.0f;   // [s]
 
 constexpr float GRID_CELL_SIZE = 1.0f; // [m]
 
-constexpr float WALL_BUFFER_DIST = 3.0f; // [m]
+constexpr float WALL_BUFFER_DIST = 1.5f; // [m]
 
 constexpr SafetyParams SAFETY = {.wall_buffer_dist = WALL_BUFFER_DIST,
                                  .safety_margin = 0.1f};
