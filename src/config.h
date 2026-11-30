@@ -20,6 +20,7 @@ constexpr int MIN_WINDOW_WIDTH = 600;      // [pt]
 constexpr int MIN_WINDOW_HEIGHT = 400;     // [pt]
 constexpr float FULLSCREEN_TIMEOUT = 2.0f;  // [s]
 constexpr float CURSOR_HIDE_DELAY = 2.0f;   // [s]
+constexpr float WARNING_DISPLAY_TIME = 5.0f; // [s]
 
 constexpr float SPAWN_MARGIN = 1.0f;   // [m]
 constexpr float MAX_DT = 1.0f / 30.0f;   // [s]
@@ -133,6 +134,14 @@ constexpr BloodParams BLOOD = {.color = {190, 15, 25, 255},
                                .puff_radius_start = 0.06f,
                                .puff_radius_end = 0.3f};
 
+constexpr WarningOverlayParams WARNING_OVERLAY = {
+    .font_size = 20,
+    .margin = 20,
+    .padding = 12,
+    .line_spacing = 6,
+    .text_color = {235, 235, 235, 255},
+    .background = {0, 0, 0, 180}};
+
 constexpr SeabedParams SEABED = {.sand_color = {12, 16, 22, 255},
                                  .ripple_wavelength = 0.45f,
                                  .ripple_angle = 45.0f * DEG2RAD,
@@ -158,7 +167,8 @@ constexpr ParameterSet DEFAULT_PARAMETERS = {.fish_motion = FISH_MOTION,
                                              .shark_body = SHARK_BODY,
                                              .fish_look = FISH_LOOK,
                                              .shark_look = SHARK_LOOK,
-                                             .blood = BLOOD};
+                                             .blood = BLOOD,
+                                             .warning_overlay = WARNING_OVERLAY};
 
 constexpr SettingsTable USER_SETTINGS = [] {
     SettingsTable table{};

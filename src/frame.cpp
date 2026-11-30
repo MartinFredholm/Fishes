@@ -103,7 +103,8 @@ static void simulate(SimulationState &state, const ParameterSet &params,
 }
 
 static void draw(const SimulationState &state, const ParameterSet &params,
-                 const ViewParams &view, const Seabed &seabed) {
+                 const ViewParams &view, const Seabed &seabed,
+                 const std::vector<std::string> &overlay_lines) {
     BeginDrawing();
     ClearBackground(BLACK);
     drawSeabed(seabed, view);
@@ -117,12 +118,13 @@ static void draw(const SimulationState &state, const ParameterSet &params,
     for (const Shark &s : state.sharks)
         drawShark(s.body, params.shark_body.length, params.shark_look, view);
     EndShaderMode();
+    drawWarningOverlay(overlay_lines, params.warning_overlay);
     EndDrawing();
 }
 
 void stepFrame(SimulationState &state, const ParameterSet &params,
                World world, const ViewParams &view, const Seabed &seabed,
-               float dt) {
+               const std::vector<std::string> &overlay_lines, float dt) {
     simulate(state, params, world, dt);
-    draw(state, params, view, seabed);
+    draw(state, params, view, seabed, overlay_lines);
 }

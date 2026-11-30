@@ -5,6 +5,7 @@
 #include "shark_body.h"
 #include "world.h"
 #include <array>
+#include <string>
 #include <vector>
 
 constexpr int BLOOD_PUFFS = 10;
@@ -56,6 +57,15 @@ struct BloodParams {
     float spread;            // [m]
     float puff_radius_start; // [m]
     float puff_radius_end;   // [m]
+};
+
+struct WarningOverlayParams {
+    int font_size;     // [px]
+    int margin;        // [px]
+    int padding;       // [px]
+    int line_spacing;  // [px]
+    Color text_color;
+    Color background;
 };
 
 struct SeabedParams {
@@ -119,6 +129,9 @@ void ageBloodClouds(std::vector<BloodCloud> &clouds, float dt,
 
 void drawBloodCloud(const BloodCloud &cloud, const BloodParams &blood,
                     const ViewParams &view);
+
+void drawWarningOverlay(const std::vector<std::string> &lines,
+                        const WarningOverlayParams &overlay);
 
 Seabed loadSeabed(const SeabedParams &params, const ViewParams &view);
 

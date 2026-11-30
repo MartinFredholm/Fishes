@@ -43,6 +43,18 @@ std::optional<std::string> fileText(const fs::path &path) {
     return text.str();
 }
 
+void writeWarnings(const fs::path &path, const std::string &text,
+                   const std::vector<std::string> &warnings) {
+    std::string updated = withWarnings(text, warnings);
+    if (updated == text)
+        return;
+    std::ofstream file(path);
+    file << updated;
+    file.close();
+    if (!file)
+        std::printf("Could not write the warnings to %s\n", path.c_str());
+}
+
 } // namespace
 
 ParsedSettings readUserSettings(const SettingsTable &table) {
@@ -63,5 +75,7 @@ ParsedSettings readUserSettings(const SettingsTable &table) {
                     path->c_str());
         return defaults;
     }
-    return parseSettings(*text, table);
+    ParsedSettings parsed = parseSettings(*text, table);
+    writeWarnings(*path, *text, parsed.warnings);
+    return parsed;
 }

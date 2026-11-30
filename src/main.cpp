@@ -8,6 +8,18 @@
 #include "user_settings.h"
 #include <algorithm>
 #include <cstdio>
+#include <string>
+#include <vector>
+
+static std::vector<std::string>
+warningOverlayLines(const std::vector<std::string> &warnings) {
+    if (warnings.empty())
+        return {};
+    std::vector<std::string> lines = {
+        "Settings warnings (also written to settings.txt):"};
+    lines.insert(lines.end(), warnings.begin(), warnings.end());
+    return lines;
+}
 
 int main() {
     ParsedSettings settings = readUserSettings(USER_SETTINGS);
@@ -39,6 +51,9 @@ int main() {
         spawnSimulation(world, layout.fish_count, layout.shark_count,
                         params, SPAWN_MARGIN, GRID_CELL_SIZE);
     CursorHider cursor = {GetTime()};
+    std::vector<std::string> overlay_lines =
+        warningOverlayLines(settings.warnings);
+    double overlay_start = GetTime();
 
     while (!WindowShouldClose()) {
         updateCursor(cursor, CURSOR_HIDE_DELAY);
@@ -51,8 +66,11 @@ int main() {
             unloadSeabed(seabed);
             seabed = loadSeabed(SEABED, view);
         }
+        if (!overlay_lines.empty() &&
+            GetTime() - overlay_start > WARNING_DISPLAY_TIME)
+            overlay_lines.clear();
         float dt = std::min(GetFrameTime(), MAX_DT);
-        stepFrame(state, params, world, view, seabed, dt);
+        stepFrame(state, params, world, view, seabed, overlay_lines, dt);
     }
     unloadSeabed(seabed);
     CloseWindow();

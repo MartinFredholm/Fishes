@@ -4,6 +4,7 @@
 #include "parameter_set.h"
 #include "simulation.h"
 #include "world.h"
+#include <string>
 #include <vector>
 
 struct SimulationState {
@@ -24,4 +25,4 @@ void resizeWorld(SimulationState &state, World world,
 
 void stepFrame(SimulationState &state, const ParameterSet &params,
                World world, const ViewParams &view, const Seabed &seabed,
-               float dt);
+               const std::vector<std::string> &overlay_lines, float dt);
