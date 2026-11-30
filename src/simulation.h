@@ -40,6 +40,21 @@ struct SafetyParams {
     float safety_margin;    // [m]
 };
 
+struct FishSteeringParams {
+    float sight_range;      // [m]
+    float comfort_range;    // [m]
+    float flee_range;       // [m] from the nearest point on a body line
+    float escape_range;     // [m]
+    float break_angle;      // [rad] from the shark's heading
+    float wall_buffer_dist; // [m]
+    float w_walls;          // [m/s^2]
+    float w_separation;     // [m/s^2]
+    float w_coherence;      // [1/s^2]
+    float w_flee;           // [m/s^2]
+    float T_align;          // [s]
+    float T_cruise;         // [s]
+};
+
 struct Shark {
     Kinematics kin;
     Target target{-1, {0, 0}, 0};
@@ -80,6 +95,14 @@ struct Grid {
         return std::clamp((int)(y / cell_size), 0, gy - 1);
     }
 };
+
+Vector2 unweightedWallRepulsion(Vector2 pos, float wall_clearance,
+                                float wall_buffer_dist, World world);
+
+Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
+                                const std::vector<Fish> &fish,
+                                const MotionParams &motion, const Grid &grid,
+                                const FishSteeringParams &params, World world);
 
 Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
                       const std::vector<Fish> &fish, const Grid &grid,
