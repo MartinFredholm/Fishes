@@ -2,19 +2,21 @@
 
 #include "drawing.h"
 #include "motion.h"
+#include "parameter_set.h"
 #include "raylib.h"
+#include "screen_layout.h"
 #include "shark_body.h"
 #include "simulation.h"
-#include "world.h"
 
-constexpr ViewParams VIEW = {.window_width = 1500,
-                             .window_height = 800,
-                             .meters_per_pixel = 0.02f};
+constexpr LayoutParams LAYOUT = {.default_scale = 0.02f,
+                                 .fish_density = 8.5f,
+                                 .fish_cap = 9000,
+                                 .shark_ratio = 3000};
 
-constexpr World WORLD = worldSize(VIEW);
-
-constexpr int N_FISH = 4000;
-constexpr int N_SHARKS = 2;
+constexpr int STARTUP_WINDOW_WIDTH = 1200; // [pt]
+constexpr int STARTUP_WINDOW_HEIGHT = 750; // [pt]
+constexpr float FULLSCREEN_TIMEOUT = 2.0f;  // [s]
+constexpr float CURSOR_HIDE_DELAY = 2.0f;   // [s]
 
 constexpr float SPAWN_MARGIN = 1.0f;   // [m]
 constexpr float MAX_DT = 1.0f / 30.0f;   // [s]
@@ -143,3 +145,14 @@ constexpr SeabedParams SEABED = {.sand_color = {12, 16, 22, 255},
                                  .caustic_drift = 0.25f,
                                  .caustic_strength = 0.045f,
                                  .caustic_color = {200, 225, 255, 255}};
+
+constexpr ParameterSet DEFAULT_PARAMETERS = {.fish_motion = FISH_MOTION,
+                                             .shark_motion = SHARK_MOTION,
+                                             .fish_steering = FISH_STEERING,
+                                             .shark_steering = SHARK_STEERING,
+                                             .safety = SAFETY,
+                                             .shark_hunting = SHARK_HUNTING,
+                                             .shark_body = SHARK_BODY,
+                                             .fish_look = FISH_LOOK,
+                                             .shark_look = SHARK_LOOK,
+                                             .blood = BLOOD};
