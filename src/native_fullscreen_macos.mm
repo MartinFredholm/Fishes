@@ -3,9 +3,12 @@
 #import <AppKit/AppKit.h>
 
 static bool entered_fullscreen = false;
+static bool observing_fullscreen = false;
 
-void requestNativeFullscreen(void *window_handle) {
-    NSWindow *window = (__bridge NSWindow *)window_handle;
+static void observeFullscreenEntry(NSWindow *window) {
+    if (observing_fullscreen)
+        return;
+    observing_fullscreen = true;
     window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     [NSNotificationCenter.defaultCenter
         addObserverForName:NSWindowDidEnterFullScreenNotification
@@ -14,6 +17,11 @@ void requestNativeFullscreen(void *window_handle) {
                 usingBlock:^(NSNotification *) {
                   entered_fullscreen = true;
                 }];
+}
+
+void requestNativeFullscreen(void *window_handle) {
+    NSWindow *window = (__bridge NSWindow *)window_handle;
+    observeFullscreenEntry(window);
     if (!(window.styleMask & NSWindowStyleMaskFullScreen))
         [window toggleFullScreen:nil];
 }

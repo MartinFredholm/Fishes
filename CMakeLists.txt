@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Fishes CXX)
+project(Fishes VERSION 0.1.0 LANGUAGES CXX)
 if(APPLE)
     enable_language(OBJCXX)
 endif()
@@ -11,6 +11,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
+
+set(FISHES_CPU_FLAGS -mcpu=native CACHE STRING
+    "CPU flags for the targets compiled with -ffast-math")
 
 find_package(raylib REQUIRED)
 
@@ -44,7 +47,7 @@ target_compile_options(shark_avoidance PRIVATE -Wall -Wextra)
 add_library(simulation STATIC src/simulation.cpp)
 target_include_directories(simulation PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(simulation PUBLIC shark_body motion)
-target_compile_options(simulation PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+target_compile_options(simulation PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 
 add_library(screen_layout STATIC src/screen_layout.cpp)
 target_include_directories(screen_layout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -59,7 +62,7 @@ target_compile_options(user_settings PRIVATE -Wall -Wextra)
 add_library(drawing STATIC src/drawing.cpp)
 target_include_directories(drawing PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(drawing PUBLIC shark_body raylib)
-target_compile_options(drawing PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+target_compile_options(drawing PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 
 if(APPLE)
     add_library(native_fullscreen STATIC src/native_fullscreen_macos.mm)
@@ -74,7 +77,7 @@ if(APPLE)
     target_link_libraries(app PRIVATE native_fullscreen)
 endif()
 target_include_directories(app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_options(app PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+target_compile_options(app PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 target_link_libraries(
     app
     PUBLIC
@@ -90,11 +93,11 @@ target_link_libraries(
 )
 
 add_executable(fishes src/main.cpp)
-target_compile_options(fishes PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+target_compile_options(fishes PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 target_link_libraries(fishes app)
 
 add_executable(frame_probe src/frame_probe.cpp)
-target_compile_options(frame_probe PRIVATE -Wall -Wextra -ffast-math -mcpu=native)
+target_compile_options(frame_probe PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 target_link_libraries(frame_probe app)
 
 enable_testing()
