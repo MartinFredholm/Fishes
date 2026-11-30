@@ -63,7 +63,7 @@ add_executable(
     tests/body_line_tests.cpp tests/motion_tests.cpp
     tests/shark_avoidance_tests.cpp tests/system_tests.cpp
     tests/turn_glide_tests.cpp tests/dorsal_fin_tests.cpp
-    tests/grid_tests.cpp
+    tests/grid_tests.cpp tests/hunting_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
