@@ -20,3 +20,6 @@ ScreenLayout screenLayout(float screen_width, float screen_height,
                           const LayoutParams &params);
 
 World worldForWindow(float window_width, float window_height, float scale);
+
+LayoutParams layoutReachingFishCap(float screen_width, float screen_height,
+                                   const LayoutParams &params);
