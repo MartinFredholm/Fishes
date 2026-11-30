@@ -87,6 +87,17 @@ TEST_SUITE("icon spine") {
                       spineTolerance());
         }
     }
+
+    TEST_CASE("the spine's chord runs from the nose along +x") {
+        for (SpineCase c : SPINE_CASES) {
+            CAPTURE(c.node_count);
+            CAPTURE(c.curve_depth);
+            std::vector<Vector2> spine = iconSpine(c.node_count, L, c.curve_depth);
+            CHECK(dist(spine.front(), Vector2{0, 0}) <= spineTolerance());
+            CHECK(std::abs(spine.back().y) <= spineTolerance());
+            CHECK(spine.back().x > 0);
+        }
+    }
 }
 
 namespace {
@@ -133,17 +144,31 @@ Box placedBox(const BodyShape &shape, IconPlacement placement) {
     return box;
 }
 
+std::vector<Vector2> rotatedSpine(std::vector<Vector2> spine, float angle) {
+    float c = std::cos(angle), s = std::sin(angle);
+    for (Vector2 &p : spine)
+        p = {c * p.x - s * p.y, s * p.x + c * p.y};
+    return spine;
+}
+
+constexpr std::array<float, 4> PLACEMENT_ROTATIONS = {0.0f, 0.7f, 2.5f,
+                                                      -1.2f}; // [rad]
+
 void forEachPlacedShark(auto check) {
     for (SpineCase s : SPINE_CASES)
-        for (PlacementCase p : PLACEMENT_CASES) {
-            CAPTURE(s.node_count);
-            CAPTURE(s.curve_depth);
-            CAPTURE(p.side);
-            CAPTURE(p.margin);
-            BodyShape shape =
-                buildBodyShape(iconSpine(s.node_count, L, s.curve_depth), L);
-            check(placedBox(shape, fitToIcon(shape, p.side, p.margin)), p);
-        }
+        for (PlacementCase p : PLACEMENT_CASES)
+            for (float angle : PLACEMENT_ROTATIONS) {
+                CAPTURE(s.node_count);
+                CAPTURE(s.curve_depth);
+                CAPTURE(p.side);
+                CAPTURE(p.margin);
+                CAPTURE(angle);
+                BodyShape shape = buildBodyShape(
+                    rotatedSpine(iconSpine(s.node_count, L, s.curve_depth),
+                                 angle),
+                    L);
+                check(placedBox(shape, fitToIcon(shape, p.side, p.margin)), p);
+            }
 }
 
 float pixelTolerance(float side) { return 1e-5f * side; }
@@ -176,56 +201,5 @@ TEST_SUITE("icon placement") {
             CHECK(std::abs(longer - (p.side - 2 * p.margin)) <=
                   pixelTolerance(p.side));
         });
-    }
-}
-
-namespace {
-
-std::vector<Vector2> rotatedSpine(std::vector<Vector2> spine, float angle) {
-    float c = std::cos(angle), s = std::sin(angle);
-    for (Vector2 &p : spine)
-        p = {c * p.x - s * p.y, s * p.x + c * p.y};
-    return spine;
-}
-
-constexpr std::array<float, 3> REVIEW_ROTATIONS = {0.7f, 2.5f, -1.2f}; // [rad]
-
-} // namespace
-
-TEST_SUITE("icon review") {
-    TEST_CASE("the spine's chord runs from the nose along +x") {
-        for (SpineCase c : SPINE_CASES) {
-            CAPTURE(c.node_count);
-            CAPTURE(c.curve_depth);
-            std::vector<Vector2> spine = iconSpine(c.node_count, L, c.curve_depth);
-            CHECK(dist(spine.front(), Vector2{0, 0}) <= spineTolerance());
-            CHECK(std::abs(spine.back().y) <= spineTolerance());
-            CHECK(spine.back().x > 0);
-        }
-    }
-
-    TEST_CASE("a rotated shark is fitted, centred and inside the margin") {
-        for (SpineCase s : SPINE_CASES)
-            for (PlacementCase p : PLACEMENT_CASES)
-                for (float angle : REVIEW_ROTATIONS) {
-                    CAPTURE(s.node_count);
-                    CAPTURE(s.curve_depth);
-                    CAPTURE(p.side);
-                    CAPTURE(angle);
-                    BodyShape shape = buildBodyShape(
-                        rotatedSpine(iconSpine(s.node_count, L, s.curve_depth),
-                                     angle),
-                        L);
-                    Box box = placedBox(shape, fitToIcon(shape, p.side, p.margin));
-                    float tolerance = pixelTolerance(p.side);
-                    CHECK(box.min.x >= p.margin - tolerance);
-                    CHECK(box.min.y >= p.margin - tolerance);
-                    CHECK(box.max.x <= p.side - p.margin + tolerance);
-                    CHECK(box.max.y <= p.side - p.margin + tolerance);
-                    CHECK(std::abs((box.min.x + box.max.x) / 2 - p.side / 2) <=
-                          1e-3f * p.side);
-                    CHECK(std::abs((box.min.y + box.max.y) / 2 - p.side / 2) <=
-                          1e-3f * p.side);
-                }
     }
 }
