@@ -23,6 +23,7 @@ bundle_identifier=io.github.martinfredholm.fishes
 expected_bundle_files=(
     Contents/Info.plist
     Contents/MacOS/Fishes
+    Contents/Resources/Fishes.icns
     Contents/_CodeSignature/CodeResources
 )
 linked_archives=(libraylib.a libomp.a)
@@ -258,6 +259,7 @@ check "R8  CFBundleIdentifier" plist_value_is CFBundleIdentifier "$bundle_identi
 check "R8  CFBundleShortVersionString" plist_value_is CFBundleShortVersionString "$version"
 check "R8  CFBundleVersion" plist_value_is CFBundleVersion "$version"
 check "R8  CFBundleExecutable" plist_value_is CFBundleExecutable Fishes
+check "R8  CFBundleIconFile" plist_value_is CFBundleIconFile Fishes.icns
 check "R8  LSMinimumSystemVersion" plist_value_is LSMinimumSystemVersion "$minimum_macos"
 check "R8  NSHighResolutionCapable" plist_value_is NSHighResolutionCapable true
 check "R9  bundle holds only the expected files" bundle_holds_only

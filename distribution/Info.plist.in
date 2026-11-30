@@ -14,6 +14,8 @@
     <string>@FISHES_VERSION@</string>
     <key>CFBundleExecutable</key>
     <string>@FISHES_EXECUTABLE@</string>
+    <key>CFBundleIconFile</key>
+    <string>@FISHES_ICON@</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>

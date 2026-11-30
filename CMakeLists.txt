@@ -33,6 +33,10 @@ target_include_directories(shark_body SYSTEM PUBLIC
     $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_options(shark_body PRIVATE -Wall -Wextra)
 
+add_library(icon_geometry STATIC src/icon_geometry.cpp)
+target_link_libraries(icon_geometry PUBLIC shark_body)
+target_compile_options(icon_geometry PRIVATE -Wall -Wextra)
+
 add_library(motion STATIC src/motion.cpp)
 target_include_directories(motion PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_include_directories(motion SYSTEM PUBLIC
@@ -100,6 +104,10 @@ add_executable(frame_probe src/frame_probe.cpp)
 target_compile_options(frame_probe PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 target_link_libraries(frame_probe app)
 
+add_executable(icon_tool src/icon_tool.cpp)
+target_compile_options(icon_tool PRIVATE -Wall -Wextra)
+target_link_libraries(icon_tool drawing icon_geometry)
+
 enable_testing()
 
 add_executable(
@@ -112,9 +120,10 @@ add_executable(
     tests/fish_steering_tests.cpp tests/shark_steering_tests.cpp
     tests/screen_layout_tests.cpp tests/keep_inside_tests.cpp
     tests/user_settings_tests.cpp tests/screen_and_settings_system_tests.cpp
+    tests/icon_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
 target_link_libraries(shark_body_tests simulation shark_avoidance shark_body motion
-                      screen_layout user_settings)
+                      screen_layout user_settings icon_geometry)
 add_test(NAME shark_body_tests COMMAND shark_body_tests)
