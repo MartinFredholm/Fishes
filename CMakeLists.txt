@@ -108,7 +108,7 @@ add_executable(
     tests/grid_tests.cpp tests/hunting_tests.cpp tests/control_tests.cpp
     tests/fish_steering_tests.cpp tests/shark_steering_tests.cpp
     tests/screen_layout_tests.cpp tests/keep_inside_tests.cpp
-    tests/user_settings_tests.cpp
+    tests/user_settings_tests.cpp tests/screen_and_settings_system_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
