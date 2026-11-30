@@ -54,3 +54,12 @@ constexpr FishSteeringParams FISH_STEERING = {
     .w_flee = 3.0f,
     .T_align = 0.3f,
     .T_cruise = T_CRUISE};
+
+constexpr SharkSteeringParams SHARK_STEERING = {
+    .sight_range = SHARK_HUNTING.sight_range,
+    .comfort_range = 6.0f,
+    .wall_buffer_dist = 1.5f,
+    .w_walls = W_WALLS,
+    .w_separation = 4.0f,
+    .w_chase = 3.0f,
+    .T_cruise = T_CRUISE};

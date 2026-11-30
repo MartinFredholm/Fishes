@@ -251,3 +251,51 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
                                              params.wall_buffer_dist, world));
     return a_des;
 }
+
+std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks) {
+    std::vector<OtherShark> others;
+    others.reserve(sharks.size() - 1);
+    for (int j = 0; j < (int)sharks.size(); ++j)
+        if (j != i)
+            others.push_back({sharks[j].kin, sharks[j].body.body_line});
+    return others;
+}
+
+Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
+                                 const MotionParams &motion,
+                                 const SharkSteeringParams &params,
+                                 World world) {
+
+    const Shark &self = sharks[i];
+    Vector2 a_sep{}, a_chase{};
+
+    for (int j = 0; j < (int)sharks.size(); j++) {
+        if (j == i) {
+            continue;
+        }
+        Vector2 relative_pos =
+            nearestPointOnBodyLine(self.kin.pos, sharks[j].body.body_line) -
+            self.kin.pos;
+        float distance = Vector2Length(relative_pos);
+        if (distance < (params.comfort_range) && distance > 1e-6f) {
+
+            a_sep -= relative_pos * (1.0f - distance / params.comfort_range) /
+                     distance;
+        }
+    }
+
+    Vector2 a_walls = unweightedWallRepulsion(
+        self.kin.pos, motion.wall_clearance, params.wall_buffer_dist, world);
+
+    Vector2 a_cruise = self.kin.heading * (motion.v_cruise - self.kin.v);
+
+    if (self.target.index >= 0 && self.target.distance > 1e-6f) {
+        a_chase = self.target.relative_pos *
+                  (1.0f - self.target.distance / params.sight_range) /
+                  self.target.distance;
+    }
+    Vector2 a_des = params.w_walls * a_walls + a_cruise / params.T_cruise +
+                    params.w_separation * a_sep +
+                    params.w_chase * self.hunger.value * a_chase;
+    return a_des;
+}

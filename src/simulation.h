@@ -3,6 +3,7 @@
 #include "kinematics.h"
 #include "motion.h"
 #include "raylib.h"
+#include "shark_avoidance.h"
 #include "shark_body.h"
 #include "world.h"
 #include <algorithm>
@@ -55,6 +56,16 @@ struct FishSteeringParams {
     float T_cruise;         // [s]
 };
 
+struct SharkSteeringParams {
+    float sight_range;      // [m]
+    float comfort_range;    // [m] from the nose to another shark's body line
+    float wall_buffer_dist; // [m]
+    float w_walls;          // [m/s^2]
+    float w_separation;     // [m/s^2]
+    float w_chase;          // [m/s^2]
+    float T_cruise;         // [s]
+};
+
 struct Shark {
     Kinematics kin;
     Target target{-1, {0, 0}, 0};
@@ -103,6 +114,13 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
                                 const std::vector<Fish> &fish,
                                 const MotionParams &motion, const Grid &grid,
                                 const FishSteeringParams &params, World world);
+
+Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
+                                 const MotionParams &motion,
+                                 const SharkSteeringParams &params,
+                                 World world);
+
+std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks);
 
 Target sharkGetTarget(int i, const std::vector<Shark> &sharks,
                       const std::vector<Fish> &fish, const Grid &grid,

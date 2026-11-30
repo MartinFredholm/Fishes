@@ -61,8 +61,6 @@ constexpr BodyParams SHARK_BODY = {.length = SHARK_LENGTH,
                                    .glide_full_yaw_rate = 0.8f,
                                    .glide_time_constant = 1.0f};
 
-constexpr float SHARK_COMFORT_RANGE = 6.0f;
-
 constexpr int BLOOD_PUFFS = 10;
 constexpr Color BLOOD_COLOR = {190, 15, 25, 255};
 constexpr float BLOOD_PUFF_ALPHA = 0.25f;
@@ -97,10 +95,6 @@ constexpr Color CAUSTIC_COLOR = {200, 225, 255, 255};
 constexpr float SPAWN_MARGIN = 1.0f;
 constexpr float MAX_DT = 1.0f / 30.0f;
 
-constexpr float SHARK_WALL_BUFFER_DIST = 1.5f;
-constexpr float W_SHARK_SEPARATION = 4.0f; // [m/s^2]
-constexpr float W_CHASE = 3.0f;            // [m/s^2]
-
 struct BloodPuff {
     Vector2 direction;
     float spread_scale;
@@ -112,11 +106,6 @@ struct BloodCloud {
     float age;
     std::array<BloodPuff, BLOOD_PUFFS> puffs;
 };
-
-Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
-                                 const MotionParams &params);
-
-std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks);
 
 float advanceTailPhase(float phase, float v, float dt);
 
@@ -210,7 +199,8 @@ int main() {
 
         for (int i = 0; i < (int)sharks_old.size(); ++i) {
             sharks_new[i] = sharks_old[i];
-            Vector2 a = desiredSharkAcceleration(i, sharks_old, SHARK_MOTION);
+            Vector2 a = desiredSharkAcceleration(i, sharks_old, SHARK_MOTION,
+                                                 SHARK_STEERING, WORLD);
             Commands cmd = getCommands(a, sharks_old[i].kin, SHARK_MOTION);
             cmd = avoidSharks(sharks_old[i].kin, cmd,
                               otherSharks(i, sharks_old), SHARK_MOTION);
@@ -635,48 +625,3 @@ void drawBloodCloud(const BloodCloud &cloud) {
     }
 }
 
-std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks) {
-    std::vector<OtherShark> others;
-    others.reserve(sharks.size() - 1);
-    for (int j = 0; j < (int)sharks.size(); ++j)
-        if (j != i)
-            others.push_back({sharks[j].kin, sharks[j].body.body_line});
-    return others;
-}
-
-Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
-                                 const MotionParams &params) {
-
-    const Shark &self = sharks[i];
-    Vector2 a_sep{}, a_chase{};
-
-    for (int j = 0; j < (int)sharks.size(); j++) {
-        if (j == i) {
-            continue;
-        }
-        Vector2 relative_pos =
-            nearestPointOnBodyLine(self.kin.pos, sharks[j].body.body_line) -
-            self.kin.pos;
-        float distance = Vector2Length(relative_pos);
-        if (distance < (SHARK_COMFORT_RANGE) && distance > 1e-6f) {
-
-            a_sep -= relative_pos * (1.0f - distance / SHARK_COMFORT_RANGE) /
-                     distance;
-        }
-    }
-
-    Vector2 a_walls = unweightedWallRepulsion(
-        self.kin.pos, params.wall_clearance, SHARK_WALL_BUFFER_DIST, WORLD);
-
-    Vector2 a_cruise = self.kin.heading * (params.v_cruise - self.kin.v);
-
-    if (self.target.index >= 0 && self.target.distance > 1e-6f) {
-        a_chase = self.target.relative_pos *
-                  (1.0f - self.target.distance / SHARK_HUNTING.sight_range) /
-                  self.target.distance;
-    }
-    Vector2 a_des = W_WALLS * a_walls + a_cruise / T_CRUISE +
-                    W_SHARK_SEPARATION * a_sep +
-                    W_CHASE * self.hunger.value * a_chase;
-    return a_des;
-}
