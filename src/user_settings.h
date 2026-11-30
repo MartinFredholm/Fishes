@@ -28,7 +28,7 @@ struct SettingSpec {
     float minimum;
     float maximum;
     bool integer;
-    const char *comment; // meaning and unit; the range is added from the bounds
+    const char *meaning_and_unit;
 };
 
 using SettingsTable = std::array<SettingSpec, SETTING_COUNT>;

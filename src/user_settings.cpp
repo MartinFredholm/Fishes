@@ -85,7 +85,7 @@ std::string defaultsText(const SettingsTable &table) {
         "# Lines starting with # are comments. A setting that is left out "
         "takes its default.\n";
     for (const SettingSpec &spec : table) {
-        text += "\n# " + std::string(spec.comment) + ", " +
+        text += "\n# " + std::string(spec.meaning_and_unit) + ", " +
                 numberText(spec.minimum) + " to " + numberText(spec.maximum) +
                 ".\n";
         text += std::string(spec.key) + " = " +
