@@ -69,7 +69,7 @@ Bundle and release
   - Reason: the app keeps its GLFW backend, and the saver needs a raylib without GLFW.
 - **The saver code is a macOS-only target, built only when the distribution build provides the saver raylib.** The rule in the project `CLAUDE.md` that macOS-only code lives in `native_fullscreen` is amended to name the saver target too.
   - Reason: the development build stays unchanged (R16), and the saver can't run outside the saver host anyway.
-- **One raylib instance per process: the first view on the main display that animates owns it.** Every other view in that process draws black.
+- **One raylib instance per process: the most recently started view that shows fish owns it.** A view shows fish if it is the preview thumbnail or on the main display. When a newer one starts, the previous owner releases raylib. Every other view in that process draws black.
   - Reason: raylib's global state allows one context. In the spike the preview thumbnail and full screen ran in separate host processes, so each gets its own instance.
 - **The main display only, with the other displays black.**
   - Reason: decided in discussion. One world spanning all displays can't be tested without a second monitor, so it goes on the roadmap's deferred list.

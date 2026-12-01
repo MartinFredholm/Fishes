@@ -18,6 +18,8 @@ set(FISHES_MINIMUM_MACOS 11.0)
 set(FISHES_BUNDLE_IDENTIFIER io.github.martinfredholm.fishes)
 set(FISHES_EXECUTABLE Fishes)
 set(FISHES_ICON Fishes.icns)
+set(FISHES_SAVER_BUNDLE_IDENTIFIER io.github.martinfredholm.fishes.saver)
+set(FISHES_SAVER_PRINCIPAL_CLASS FishesSaverView)
 
 set(RAYLIB_URL https://github.com/raysan5/raylib/archive/refs/tags/6.2.tar.gz)
 set(RAYLIB_SHA256 df7a13129b1bec9e73a6962efff170beba310ee6eab8f94cd000b7316b4db5ee)
@@ -50,9 +52,11 @@ ExternalProject_Add(llvm_source
 
 set(fishes_architectures)
 set(fishes_executables)
+set(fishes_saver_executables)
 
 function(fishes_add_architecture arch cpu_flags)
     set(prefix ${CMAKE_BINARY_DIR}/deps/${arch})
+    set(saver_raylib_prefix ${CMAKE_BINARY_DIR}/deps-saver/${arch})
     set(common_args
         -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_OSX_ARCHITECTURES=${arch}
@@ -70,6 +74,16 @@ function(fishes_add_architecture arch cpu_flags)
             -DBUILD_SHARED_LIBS=OFF
             -DBUILD_EXAMPLES=OFF
             -DUSE_EXTERNAL_GLFW=OFF
+        DEPENDS raylib_source)
+
+    ExternalProject_Add(raylib_saver_${arch}
+        DOWNLOAD_COMMAND ""
+        SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/saver_raylib
+        BINARY_DIR ${CMAKE_BINARY_DIR}/deps-build/raylib-saver-${arch}
+        LIST_SEPARATOR |
+        CMAKE_ARGS ${common_args}
+            -DCMAKE_INSTALL_PREFIX=${saver_raylib_prefix}
+            -DRAYLIB_SOURCE_DIR=${RAYLIB_SOURCE_DIR}
         DEPENDS raylib_source)
 
     ExternalProject_Add(libomp_${arch}
@@ -95,13 +109,16 @@ function(fishes_add_architecture arch cpu_flags)
             -DCMAKE_PREFIX_PATH=${prefix}
             -DOpenMP_ROOT=${prefix}
             -DFISHES_CPU_FLAGS=${cpu_flags}
+            -DFISHES_SAVER_RAYLIB=${saver_raylib_prefix}
         INSTALL_COMMAND ""
         BUILD_ALWAYS ON
-        DEPENDS raylib_${arch} libomp_${arch})
+        DEPENDS raylib_${arch} raylib_saver_${arch} libomp_${arch})
 
     set(fishes_architectures ${fishes_architectures} ${arch} PARENT_SCOPE)
     set(fishes_executables ${fishes_executables}
         ${CMAKE_BINARY_DIR}/${arch}/fishes PARENT_SCOPE)
+    set(fishes_saver_executables ${fishes_saver_executables}
+        ${CMAKE_BINARY_DIR}/${arch}/fishes_saver PARENT_SCOPE)
 endfunction()
 
 fishes_add_architecture(arm64 -mcpu=apple-m1)
@@ -126,6 +143,22 @@ add_custom_target(fishes_app ALL
     VERBATIM)
 foreach(arch IN LISTS fishes_architectures)
     add_dependencies(fishes_app fishes_${arch})
+endforeach()
+
+set(saver ${CMAKE_BINARY_DIR}/Fishes.saver)
+configure_file(Saver-Info.plist.in ${CMAKE_BINARY_DIR}/Saver-Info.plist @ONLY)
+
+add_custom_target(fishes_saver ALL
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${saver}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${saver}/Contents/MacOS
+    COMMAND lipo -create ${fishes_saver_executables}
+            -output ${saver}/Contents/MacOS/${FISHES_EXECUTABLE}
+    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/Saver-Info.plist
+            ${saver}/Contents/Info.plist
+    COMMAND codesign --force --sign - ${saver}
+    VERBATIM)
+foreach(arch IN LISTS fishes_architectures)
+    add_dependencies(fishes_saver fishes_${arch})
 endforeach()
 
 set(test_commands)
