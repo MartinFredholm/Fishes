@@ -5,7 +5,7 @@ Goal: friends download Fishes from GitHub and use it in two ways, in standalone 
 Cycle order, decided 2026-11-30:
 
 1. macOS fullscreen in standalone mode: done, closed on 2026-11-30. Its plan, spec and reviews are in git history (`git log --grep macos-fullscreen`).
-2. macOS release, a downloadable standalone app on GitHub: `docs/cycles/02-macos-release.md`
+2. macOS release, a downloadable standalone app on GitHub: done, closed on 2026-12-01. Its spec and reviews are in git history (`git log --grep macos-release`). The release steps are in `docs/releasing.md`.
 3. macOS `.saver` for screensaver mode, added to the release: `docs/cycles/03-macos-saver.md`
 4. Windows, with build, fullscreen, `.scr` and release: `docs/cycles/04-windows.md`. This needs a Windows machine for testing, which you don't have yet.
 
