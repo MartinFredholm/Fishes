@@ -1,11 +1,15 @@
 #include "doctest/doctest.h"
 
 #include "screen_layout.h"
+#include "settings_file.h"
 #include "simulation.h"
 #include "raymath.h"
 #include "test_support.h"
 #include "user_settings.h"
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -189,4 +193,82 @@ TEST_CASE("system: after the window shrinks, keep inside puts every fish and "
         CHECK(s.kin.pos.y >= c);
         CHECK(s.kin.pos.y <= window_world.height - c);
     }
+}
+
+namespace {
+
+struct SystemTemporaryHome {
+    std::filesystem::path path;
+
+    SystemTemporaryHome()
+        : path(std::filesystem::temp_directory_path() /
+               ("fishes_system_test_" +
+                std::to_string(std::random_device{}()))) {
+        std::filesystem::create_directories(path);
+    }
+    ~SystemTemporaryHome() {
+        std::error_code ignored;
+        std::filesystem::remove_all(path, ignored);
+    }
+};
+
+std::filesystem::path settingsFileUnderHome(const std::filesystem::path &home) {
+    return home / "Library" / "Application Support" / "Fishes" /
+           "settings.txt";
+}
+
+void checkSameLayout(const ScreenLayout &a, const ScreenLayout &b) {
+    CHECK(a.scale == b.scale);
+    CHECK(a.world.width == b.world.width);
+    CHECK(a.world.height == b.world.height);
+    CHECK(a.fish_count == b.fish_count);
+    CHECK(a.shark_count == b.shark_count);
+}
+
+} // namespace
+
+TEST_CASE("system: the saver reads the file the app wrote its warnings into "
+          "and gets the app's values, warnings and layouts") {
+    const std::string bad_text = "fish_density = 3\n"
+                                 "fish_cap = 999999\n"
+                                 "shark_ratio = lots\n";
+    SystemTemporaryHome home;
+    std::filesystem::path path = settingsFileUnderHome(home.path);
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream(path) << bad_text;
+
+    ParsedSettings app = readUserSettings(TABLE, home.path);
+    ParsedSettings saver = readUserSettingsReadOnly(TABLE, home.path);
+
+    ParsedSettings expected = parseSettings(bad_text, TABLE);
+    REQUIRE_FALSE(expected.warnings.empty());
+    CHECK(app.values == expected.values);
+    CHECK(saver.values == app.values);
+    CHECK(saver.warnings == app.warnings);
+
+    LayoutParams app_layout = applyToLayout(app.values, BASE_LAYOUT);
+    LayoutParams saver_layout = applyToLayout(saver.values, BASE_LAYOUT);
+    float main_height = std::sqrt(4.0f * capPointArea(app_layout) / ASPECT);
+    float main_width = ASPECT * main_height;
+    ScreenLayout app_screen = screenLayout(main_width, main_height, app_layout);
+    checkSameLayout(screenLayout(main_width, main_height, saver_layout),
+                    app_screen);
+    CHECK(app_screen.fish_count == (int)TABLE[FISH_CAP].maximum);
+
+    ScreenLayout thumbnail =
+        thumbnailLayout(main_width, main_height, 143.0f, 80.0f, saver_layout);
+    CHECK(thumbnail.fish_count == app_screen.fish_count);
+    CHECK(thumbnail.shark_count == app_screen.shark_count);
+}
+
+TEST_CASE("system: the saver reads the defaults file the app wrote and gets "
+          "the defaults, without warnings") {
+    SystemTemporaryHome home;
+    readUserSettings(TABLE, home.path);
+    REQUIRE(std::filesystem::exists(settingsFileUnderHome(home.path)));
+
+    ParsedSettings saver = readUserSettingsReadOnly(TABLE, home.path);
+
+    CHECK(saver.values == defaultValues(TABLE));
+    CHECK(saver.warnings.empty());
 }
