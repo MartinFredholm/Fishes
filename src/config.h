@@ -23,6 +23,7 @@ constexpr float FULLSCREEN_TIMEOUT = 2.0f;  // [s]
 constexpr float CURSOR_HIDE_DELAY = 2.0f;   // [s]
 constexpr float WARNING_DISPLAY_TIME = 5.0f; // [s]
 constexpr double SAVER_ANIMATION_INTERVAL = 0.001; // [s]
+constexpr double SAVER_FALLBACK_REFRESH_RATE = 60.0; // [Hz]
 
 constexpr float SPAWN_MARGIN = 1.0f;   // [m]
 constexpr float MAX_DT = 1.0f / 30.0f;   // [s]
