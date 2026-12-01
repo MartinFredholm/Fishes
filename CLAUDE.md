@@ -5,6 +5,7 @@
 - Test: `./build/shark_body_tests`
 - Sources live in `src/`, tests in `tests/`. The app is `fishes`.
 - Distribution build: `cmake -S distribution -B build-dist`, then `cmake --build build-dist`. Check it with `cmake --build build-dist --target distribution_check`. Test both architectures with `cmake --build build-dist --target distribution_tests`. The release steps are in `docs/releasing.md`.
+- Saver probe: `build-dist/arm64/saver_probe`, distribution build only. The releasing steps run it.
 - Regenerate the icon: `./build/icon_tool build/Fishes.iconset resources/Fishes.icns`, then commit the `.icns`.
 
 ## Rules

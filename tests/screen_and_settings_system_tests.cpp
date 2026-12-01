@@ -260,15 +260,3 @@ TEST_CASE("system: the saver reads the file the app wrote its warnings into "
     CHECK(thumbnail.fish_count == app_screen.fish_count);
     CHECK(thumbnail.shark_count == app_screen.shark_count);
 }
-
-TEST_CASE("system: the saver reads the defaults file the app wrote and gets "
-          "the defaults, without warnings") {
-    SystemTemporaryHome home;
-    readUserSettings(TABLE, home.path);
-    REQUIRE(std::filesystem::exists(settingsFileUnderHome(home.path)));
-
-    ParsedSettings saver = readUserSettingsReadOnly(TABLE, home.path);
-
-    CHECK(saver.values == defaultValues(TABLE));
-    CHECK(saver.warnings.empty());
-}
