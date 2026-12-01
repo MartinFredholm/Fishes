@@ -9,7 +9,7 @@ It runs on any Mac with macOS 11 (Big Sur) or later, Apple Silicon or Intel.
 ## Install
 
 1. Go to the [Releases page](https://github.com/MartinFredholm/Fishes/releases) and download `Fishes-<version>.zip` from the latest release.
-2. Unzip it. Safari does this by itself. With another browser, double-click the `.zip` in your Downloads folder. You get `Fishes.app`.
+2. Unzip it. Safari does this by itself. With another browser, double-click the `.zip` in your Downloads folder. You get a folder `Fishes-<version>` holding `Fishes.app` and `Fishes.saver`, the screensaver (see [Use it as your screensaver](#use-it-as-your-screensaver)).
 3. Drag `Fishes.app` into your Applications folder.
 
 ## Open it the first time
@@ -34,6 +34,35 @@ Then double-click Fishes again.
 
 Fishes opens full screen. Move the mouse to see the pointer, which hides again after a moment. Press Esc to quit.
 
+## Use it as your screensaver
+
+The download also holds `Fishes.saver`, which shows the fish as your screensaver. It does not need `Fishes.app`.
+
+1. Double-click `Fishes.saver` in the `Fishes-<version>` folder in Downloads. macOS asks whether to install the "Fishes" screen saver. Choose to install it for this user only.
+2. System Settings opens at **Screen Saver**. Choose **Fishes**, under **Other** at the end of the list.
+
+Like the app, the screensaver is not registered with Apple, so macOS blocks it the first time you choose it. You approve it once:
+
+3. macOS says it cannot open "Fishes". Click **Done**.
+4. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to the line saying "Fishes" was blocked, click **Open Anyway**, then **Open Anyway** again, and enter your Mac password.
+5. Go back to **Screen Saver** and choose **Fishes** again. Its small preview shows fish swimming.
+6. Click **Preview** to see it full screen. Move the mouse or press a key to stop it.
+
+From now on Fishes starts whenever your screensaver does. It shows on the main display; other displays stay black. On macOS 12 and earlier, the place is called **System Preferences → Desktop & Screen Saver**, on the **Screen Saver** tab.
+
+If **Open Anyway** does not appear, you can approve it from Terminal instead. Open Terminal (in Applications → Utilities), paste this line, press Return, and choose Fishes again:
+
+```
+xattr -dr com.apple.quarantine ~/Library/Screen\ Savers/Fishes.saver
+```
+
+### Remove the screensaver
+
+1. In **System Settings → Screen Saver**, choose another screen saver.
+2. In Finder, choose **Go → Go to Folder…**, paste `~/Library/Screen Savers` and press Return.
+3. Drag `Fishes.saver` to the Trash.
+4. Quit System Settings. When you open it again, Fishes is no longer in the list.
+
 ## Settings
 
 The first time Fishes runs, it writes a settings file here:
@@ -43,6 +72,8 @@ The first time Fishes runs, it writes a settings file here:
 ```
 
 To open it, choose **Go → Go to Folder…** in Finder, paste `~/Library/Application Support/Fishes`, and open `settings.txt` with TextEdit. Each setting has a line `name = value`, with its unit and allowed range written above it. Change a value, save, and restart Fishes. To go back to the defaults, delete the file; Fishes writes a new one at the next start. If a value is not valid, Fishes uses the nearest allowed value or the default, and writes a warning at the top of the file.
+
+The screensaver uses the same file. It only reads it: it never creates the file or writes warnings into it, and shows them on screen for a few seconds instead. A change applies the next time the screensaver starts.
 
 | Setting | What it does |
 |---|---|
