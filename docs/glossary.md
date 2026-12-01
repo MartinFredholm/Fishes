@@ -47,7 +47,7 @@ _Not to be confused with_: user settings.
 
 **Parameter struct**: One struct per concern (`HuntingParams`, `SafetyParams`, `FishSteeringParams`, `SharkSteeringParams`, the drawing `…Params`), defined in the module that uses it. Its values live in the config. Functions read tuning only through these structs.
 
-**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the program writes it with the defaults. Values not in the file come from the config. Their table, `USER_SETTINGS`, is in the config. A bad value falls back to its default or the nearest bound, so the program always starts. Warnings appear as `# warning:` lines at the top of the file, and in an overlay for a few seconds at startup. The shark sight range sets both the hunting and the steering sight range.
+**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the app writes it with the defaults. The saver reads the same file read-only, from the user's real home, and never writes it. Values not in the file come from the config. Their table, `USER_SETTINGS`, is in the config. A bad value falls back to its default or the nearest bound, so the program always starts. Warnings appear as `# warning:` lines at the top of the file (app only), and in an overlay for a few seconds at startup. The shark sight range sets both the hunting and the steering sight range.
 _Not to be confused with_: config.
 
 **Scale**: Meters per screen point. It is set once at startup: the default scale, 0.02 m/pt, unless the fish cap is reached on a big screen; then it shrinks so the world holds only the fish cap's area, and fish and sharks are drawn bigger. When the window is resized, the scale stays and the world grows or shrinks with the window. A screen point is a pixel at the OS's display scaling, not a physical pixel.
@@ -69,6 +69,16 @@ _Not to be confused with_: screensaver mode.
 
 **Screensaver mode**: The program started by the OS as the installed screensaver: a `.saver` bundle on macOS, a `.scr` on Windows.
 _Not to be confused with_: standalone mode.
+
+**Saver host**: `legacyScreenSaver`, Apple's sandboxed process that loads a third-party `.saver` and creates its views. Its home directory is its container, `~/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data`. It may read any file but writes only inside the container. It stays running after the saver is dismissed.
+
+**Preview thumbnail**: The small live picture of the saver in System Settings → Screen Saver, a view the saver host creates with `isPreview` set.
+_Not to be confused with_: the Preview button, which runs the full-screen saver.
+
+**Main display**: The display with the menu bar. The screen layout comes from its size, and in screensaver mode only it shows Fishes; other displays stay black.
+
+**Saver probe**: The `saver_probe` target, built in the distribution build. It runs the real saver view in a window at the main display's full-screen size and at the preview thumbnail's size, and prints the counts, render size, frames per second and mean frame time. Like the frame probe, it can force the fish cap.
+_Not to be confused with_: frame probe, which runs the app's window.
 
 **Fullscreen reached**: Cocoa's `NSWindowDidEnterFullScreenNotification`, or `FULLSCREEN_TIMEOUT` if the notification never comes. It is not detected from the window size: the window has its final size before the animation ends.
 
