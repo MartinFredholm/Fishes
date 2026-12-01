@@ -47,12 +47,15 @@ _Not to be confused with_: user settings.
 
 **Parameter struct**: One struct per concern (`HuntingParams`, `SafetyParams`, `FishSteeringParams`, `SharkSteeringParams`, the drawing `…Params`), defined in the module that uses it. Its values live in the config. Functions read tuning only through these structs.
 
-**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the app writes it with the defaults. The saver reads the same file read-only, from the user's real home, and never writes it. Values not in the file come from the config. Their table, `USER_SETTINGS`, is in the config. A bad value falls back to its default or the nearest bound, so the program always starts. Warnings appear as `# warning:` lines at the top of the file (app only), and in an overlay for a few seconds at startup. The shark sight range sets both the hunting and the steering sight range.
+**User settings**: The short list of values users may change, chosen from the config: fish density, fish cap, shark ratio, the fish boids values, fish flee and the shark's chase and sight range. They're read from a plain `key = value` file with `#` comments, at `~/Library/Application Support/Fishes/settings.txt` on macOS. If the file is missing, the app writes it with the defaults. The saver reads the same file read-only, from the user's real home (from the account database, `getpwuid`), and never writes it. Values not in the file come from the config. Their table, `USER_SETTINGS`, is in the config. A bad value falls back to its default or the nearest bound, so the program always starts. Warnings appear as `# warning:` lines at the top of the file (app only), and in an overlay for a few seconds at startup. The shark sight range sets both the hunting and the steering sight range.
 _Not to be confused with_: config.
 
 **Scale**: Meters per screen point. It is set once at startup: the default scale, 0.02 m/pt, unless the fish cap is reached on a big screen; then it shrinks so the world holds only the fish cap's area, and fish and sharks are drawn bigger. When the window is resized, the scale stays and the world grows or shrinks with the window. A screen point is a pixel at the OS's display scaling, not a physical pixel.
 
 **Screen layout**: `screenLayout` in `screen_layout.h`, raylib-free. It takes the main monitor's size in points and `LayoutParams`, and returns the scale, world and fish and shark counts. It runs once at startup, from the monitor, not the window. On the notched built-in display the fullscreen window is 1512 × 945 pt, but the counts come from 982 pt.
+
+**Thumbnail layout**: `thumbnailLayout` in `screen_layout.h`, raylib-free. It gives the preview thumbnail the main display's fish and shark counts and world area, in the thumbnail's aspect ratio. Scale = √(main world area / thumbnail area), sizes in points.
+_Not to be confused with_: screen layout, which the thumbnail layout calls for the main display.
 
 **Keep inside**: `keepInside` in the simulation module. It moves each fish position and shark nose back inside the world, inset by its wall clearance. A moved shark is translated as a whole: nose path, spine and body line. It is called on resize.
 
@@ -79,6 +82,10 @@ _Not to be confused with_: the Preview button, which runs the full-screen saver.
 
 **Saver probe**: The `saver_probe` target, built in the distribution build. It runs the real saver view in a window at the main display's full-screen size and at the preview thumbnail's size, and prints the counts, render size, frames per second and mean frame time. Like the frame probe, it can force the fish cap.
 _Not to be confused with_: frame probe, which runs the app's window.
+
+**Raylib owner**: The one saver view per process that holds raylib, which keeps all its state in one global. The most recently started view that shows fish (the preview thumbnail, or a view on the main display) owns it. An older owner releases raylib on its next frame, and every other view draws black. The newest view wins because the saver host creates a new view on every activation and restarts the old ones first, so the newest one is the view on screen.
+
+**Frame pacer**: `FramePacer` in `frame_pacer.h`, raylib-free. The saver paces its frames to the main display's maximum refresh rate, or `SAVER_FALLBACK_REFRESH_RATE` if the display gives none. The host's timer ticks every 1 ms, and a frame is drawn when its period has passed. Deadlines advance by whole periods, so the tick rounding doesn't lower the rate. After a stall the pacer restarts from now instead of drawing a burst.
 
 **Fullscreen reached**: Cocoa's `NSWindowDidEnterFullScreenNotification`, or `FULLSCREEN_TIMEOUT` if the notification never comes. It is not detected from the window size: the window has its final size before the animation ends.
 
@@ -147,13 +154,15 @@ _Not to be confused with_: shark separation, the soft steering term from `SharkS
 
 ## Distribution
 
-**Distribution build**: The build that makes the downloadable app: universal (Apple Silicon and Intel), macOS 11 or later, with raylib and libomp built from source and linked statically, and without `-mcpu=native`. It is separate from the development build, which uses Homebrew's libraries and native CPU flags.
+**Distribution build**: The build that makes the downloadable app and `Fishes.saver`: universal (Apple Silicon and Intel), macOS 11 or later, with raylib and libomp built from source and linked statically, and without `-mcpu=native`. It is separate from the development build, which uses Homebrew's libraries and native CPU flags.
+
+**Saver raylib**: A second raylib build per architecture, from the same pinned source, with our platform backend `distribution/saver_raylib/rcore_saver.c` and without GLFW. Its patch step adds a `PLATFORM_SAVER` branch before `rcore.c`'s `PLATFORM_MEMORY` include. The distribution build passes its install prefix as `FISHES_SAVER_RAYLIB`; the saver targets exist only when that is set.
 _Not to be confused with_: Release build, CMake's optimized build type, which `frame_probe` is run from.
 
-**Release**: A version of Fishes published on the GitHub repository's Releases page: a tag `vX.Y.Z` matching the CMake project version, and a `.zip` of `Fishes.app` from the distribution build.
+**Release**: A version of Fishes published on the GitHub repository's Releases page: a tag `vX.Y.Z` matching the CMake project version, and a `.zip` holding `Fishes.app` and `Fishes.saver` from the distribution build. The zip is made with `ditto -c -k --norsrc --noextattr`: without those flags, `com.apple.provenance` adds `._` entries at its top level.
 _Not to be confused with_: Release build.
 
-**Distribution check**: The `distribution_check` target, which runs `distribution/check.sh` on the built app and `.zip`. It prints pass or FAIL per check and exits non-zero if any fails. Its expected values (architectures, CPU baselines, minimum macOS, bundle identifier, bundle files) are written in the script, independent of the build, so a wrong value in the build is caught. A new architecture or bundle file must be added there too.
+**Distribution check**: The `distribution_check` target, which runs `distribution/check.sh` on the built app, saver and `.zip`. It prints pass or FAIL per check and exits non-zero if any fails. Its expected values (architectures, CPU baselines, minimum macOS, bundle identifier, bundle files) are written in the script, independent of the build, so a wrong value in the build is caught. A new architecture or bundle file must be added there too.
 
 **CPU baseline**: The CPU flag of the targets compiled with `-ffast-math`, set by the cache variable `FISHES_CPU_FLAGS`. The development build uses `-mcpu=native`. The distribution build uses `-mcpu=apple-m1` for arm64 and `-march=ivybridge` for x86_64.
 
