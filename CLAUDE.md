@@ -9,7 +9,7 @@
 
 ## Rules
 - Tuning values live only in `src/config.h`. Exceptions that stay where they are: the shark shape values and `BODY_LINE_POINTS` (in `shark_body`), `SHARK_CONTACT_DISTANCE`, `CLEARANCE_TIE`, the array-sizing counts, the fish outline, and the frame probe's warm-up and timed frame counts (in `frame_probe.cpp`).
-- macOS-only code lives in the `native_fullscreen` library (`.mm`), and callers guard it with `#ifdef __APPLE__`.
+- macOS-only code lives in the `native_fullscreen` library (`.mm`), and callers guard it with `#ifdef __APPLE__`. The screensaver is the other exception: the `saver_view` library and the `fishes_saver` module, built only on Apple when the distribution build sets `FISHES_SAVER_RAYLIB`.
 - The `simulation` library must not link raylib. It compiles with `-ffast-math -mcpu=native`, so its tests use no infinite values and no NaN checks.
 - Tests build their own parameter structs and settings table and derive expectations from them, never from the config. A test that needs the old 30 × 16 m world uses `TEST_WORLD` from `tests/test_support.h`.
 - Targets compiled with `-ffast-math` take their CPU flag from `${FISHES_CPU_FLAGS}`. Never hard-code a CPU flag.

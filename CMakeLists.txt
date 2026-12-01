@@ -104,6 +104,42 @@ add_executable(frame_probe src/frame_probe.cpp)
 target_compile_options(frame_probe PRIVATE -Wall -Wextra -ffast-math ${FISHES_CPU_FLAGS})
 target_link_libraries(frame_probe app)
 
+set(FISHES_SAVER_RAYLIB "" CACHE PATH
+    "Install prefix of the raylib built with the saver platform backend")
+
+if(APPLE AND FISHES_SAVER_RAYLIB)
+    add_library(raylib_saver STATIC IMPORTED)
+    set_target_properties(raylib_saver PROPERTIES
+        IMPORTED_LOCATION ${FISHES_SAVER_RAYLIB}/lib/libraylib.a)
+    target_include_directories(raylib_saver INTERFACE
+        ${FISHES_SAVER_RAYLIB}/include)
+    target_link_options(raylib_saver INTERFACE
+        "SHELL:-framework OpenGL")
+
+    # drawing.cpp and frame.cpp are compiled again here: the drawing and app
+    # libraries link the GLFW raylib, which the saver must not load.
+    add_library(saver_view OBJECT
+        src/saver_view_macos.mm src/drawing.cpp src/frame.cpp)
+    target_include_directories(saver_view BEFORE PUBLIC
+        ${FISHES_SAVER_RAYLIB}/include)
+    target_include_directories(saver_view PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(saver_view PRIVATE -Wall -Wextra
+        $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    target_compile_definitions(saver_view PRIVATE GL_SILENCE_DEPRECATION)
+    set_source_files_properties(src/drawing.cpp src/frame.cpp
+        TARGET_DIRECTORY saver_view
+        PROPERTIES COMPILE_OPTIONS "-ffast-math;${FISHES_CPU_FLAGS}")
+    target_link_libraries(saver_view PUBLIC
+        simulation shark_avoidance shark_body motion screen_layout
+        raylib_saver OpenMP::OpenMP_CXX)
+    target_link_options(saver_view INTERFACE
+        "SHELL:-framework ScreenSaver" "SHELL:-framework AppKit")
+
+    add_library(fishes_saver MODULE)
+    set_target_properties(fishes_saver PROPERTIES PREFIX "" SUFFIX "")
+    target_link_libraries(fishes_saver PRIVATE saver_view)
+endif()
+
 add_executable(icon_tool src/icon_tool.cpp)
 target_compile_options(icon_tool PRIVATE -Wall -Wextra)
 target_link_libraries(icon_tool drawing icon_geometry)
