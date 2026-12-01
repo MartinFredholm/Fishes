@@ -173,3 +173,33 @@ TEST_CASE("the layout for reaching the fish cap reaches it on any screen and "
             CHECK(reaching.shark_ratio == LAYOUT.shark_ratio);
         }
 }
+
+TEST_CASE("the thumbnail layout is the main display's layout in the "
+          "thumbnail's aspect ratio") {
+    constexpr float THUMBNAIL_AREA = 143.0f * 80.0f; // [pt^2]
+    constexpr float TOLERANCE = 1e-4f;
+    for (float main_area_factor : {0.3f, 0.9f, 4.0f})
+        for (float thumbnail_aspect :
+             {0.5f * ASPECT, ASPECT, 2.0f * ASPECT, 1.0f}) {
+            CAPTURE(main_area_factor);
+            CAPTURE(thumbnail_aspect);
+            Screen main = screenOfArea(main_area_factor * capPointArea(LAYOUT));
+            Screen thumbnail = screenOfArea(THUMBNAIL_AREA, thumbnail_aspect);
+            ScreenLayout full = layoutOf(main);
+            ScreenLayout layout =
+                thumbnailLayout(main.width, main.height, thumbnail.width,
+                                thumbnail.height, LAYOUT);
+
+            CHECK(layout.fish_count == full.fish_count);
+            CHECK(layout.shark_count == full.shark_count);
+            CHECK(relativeDifference(layout.world.width * layout.world.height,
+                                     full.world.width * full.world.height) <
+                  TOLERANCE);
+            CHECK(relativeDifference(layout.world.width / layout.world.height,
+                                     thumbnail.width / thumbnail.height) <
+                  TOLERANCE);
+            CHECK(relativeDifference(layout.scale,
+                                     layout.world.width / thumbnail.width) <
+                  TOLERANCE);
+        }
+}

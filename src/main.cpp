@@ -8,6 +8,7 @@
 #include "user_settings.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -21,8 +22,15 @@ warningOverlayLines(const std::vector<std::string> &warnings) {
     return lines;
 }
 
+static ParsedSettings readSettingsFromHome(const SettingsTable &table) {
+    const char *home = std::getenv("HOME");
+    if (!home)
+        return {defaultValues(table), {}};
+    return readUserSettings(table, home);
+}
+
 int main() {
-    ParsedSettings settings = readUserSettings(USER_SETTINGS);
+    ParsedSettings settings = readSettingsFromHome(USER_SETTINGS);
     LayoutParams layout_params = applyToLayout(settings.values, LAYOUT);
     ParameterSet params =
         applyToParameters(settings.values, DEFAULT_PARAMETERS);

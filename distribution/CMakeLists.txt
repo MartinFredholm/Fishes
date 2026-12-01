@@ -129,7 +129,7 @@ set(zip ${CMAKE_BINARY_DIR}/Fishes-${FISHES_VERSION}.zip)
 configure_file(Info.plist.in ${CMAKE_BINARY_DIR}/Info.plist @ONLY)
 
 add_custom_target(fishes_app ALL
-    COMMAND ${CMAKE_COMMAND} -E rm -rf ${app} ${zip}
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${app}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${app}/Contents/MacOS
     COMMAND lipo -create ${fishes_executables}
             -output ${app}/Contents/MacOS/${FISHES_EXECUTABLE}
@@ -139,7 +139,6 @@ add_custom_target(fishes_app ALL
     COMMAND ${CMAKE_COMMAND} -E copy ${FISHES_SOURCE_DIR}/resources/${FISHES_ICON}
             ${app}/Contents/Resources/${FISHES_ICON}
     COMMAND codesign --force --sign - ${app}
-    COMMAND ditto -c -k --keepParent ${app} ${zip}
     VERBATIM)
 foreach(arch IN LISTS fishes_architectures)
     add_dependencies(fishes_app fishes_${arch})
@@ -161,6 +160,16 @@ foreach(arch IN LISTS fishes_architectures)
     add_dependencies(fishes_saver fishes_${arch})
 endforeach()
 
+set(zip_staging ${CMAKE_BINARY_DIR}/zip-staging)
+add_custom_target(fishes_zip ALL
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${zip} ${zip_staging}
+    COMMAND ditto ${app} ${zip_staging}/Fishes.app
+    COMMAND ditto ${saver} ${zip_staging}/Fishes.saver
+    COMMAND ditto -c -k --norsrc --noextattr ${zip_staging} ${zip}
+    COMMAND ${CMAKE_COMMAND} -E rm -rf ${zip_staging}
+    VERBATIM)
+add_dependencies(fishes_zip fishes_app fishes_saver)
+
 set(test_commands)
 foreach(arch IN LISTS fishes_architectures)
     list(APPEND test_commands
@@ -180,4 +189,4 @@ add_custom_target(distribution_check
             ${FISHES_VERSION} ${FISHES_SOURCE_DIR} ${fishes_architectures}
     USES_TERMINAL
     VERBATIM)
-add_dependencies(distribution_check fishes_app)
+add_dependencies(distribution_check fishes_zip)

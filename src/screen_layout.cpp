@@ -25,6 +25,17 @@ ScreenLayout screenLayout(float screen_width, float screen_height,
             fish_count, sharkCount(fish_count, params.shark_ratio)};
 }
 
+ScreenLayout thumbnailLayout(float main_width, float main_height,
+                             float thumbnail_width, float thumbnail_height,
+                             const LayoutParams &params) {
+    ScreenLayout main = screenLayout(main_width, main_height, params);
+    float main_world_area = main.world.width * main.world.height; // [m^2]
+    float thumbnail_area = thumbnail_width * thumbnail_height;   // [pt^2]
+    float scale = std::sqrt(main_world_area / thumbnail_area);
+    return {scale, worldForWindow(thumbnail_width, thumbnail_height, scale),
+            main.fish_count, main.shark_count};
+}
+
 World worldForWindow(float window_width, float window_height, float scale) {
     return {window_width * scale, window_height * scale};
 }

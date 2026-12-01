@@ -1,8 +1,6 @@
 #include "settings_file.h"
 
 #include <cstdio>
-#include <cstdlib>
-#include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
@@ -11,11 +9,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
-std::optional<fs::path> settingsPath() {
-    const char *home = std::getenv("HOME");
-    if (!home)
-        return std::nullopt;
-    return fs::path(home) / "Library" / "Application Support" / "Fishes" /
+fs::path settingsPath(const fs::path &home) {
+    return home / "Library" / "Application Support" / "Fishes" /
            "settings.txt";
 }
 
@@ -43,6 +38,14 @@ std::optional<std::string> fileText(const fs::path &path) {
     return text.str();
 }
 
+std::optional<std::string> existingFileText(const fs::path &path) {
+    std::optional<std::string> text = fileText(path);
+    if (!text)
+        std::printf("Could not read %s, running on the defaults\n",
+                    path.c_str());
+    return text;
+}
+
 void writeWarnings(const fs::path &path, const std::string &text,
                    const std::vector<std::string> &warnings) {
     std::string updated = withWarnings(text, warnings);
@@ -57,25 +60,33 @@ void writeWarnings(const fs::path &path, const std::string &text,
 
 } // namespace
 
-ParsedSettings readUserSettings(const SettingsTable &table) {
+ParsedSettings readUserSettings(const SettingsTable &table,
+                                const fs::path &home) {
     ParsedSettings defaults = {defaultValues(table), {}};
-    std::optional<fs::path> path = settingsPath();
-    if (!path)
-        return defaults;
+    fs::path path = settingsPath(home);
 
     std::error_code error;
-    if (!fs::exists(*path, error)) {
+    if (!fs::exists(path, error)) {
         if (!error)
-            writeDefaults(*path, table);
+            writeDefaults(path, table);
         return defaults;
     }
-    std::optional<std::string> text = fileText(*path);
-    if (!text) {
-        std::printf("Could not read %s, running on the defaults\n",
-                    path->c_str());
+    std::optional<std::string> text = existingFileText(path);
+    if (!text)
         return defaults;
-    }
     ParsedSettings parsed = parseSettings(*text, table);
-    writeWarnings(*path, *text, parsed.warnings);
+    writeWarnings(path, *text, parsed.warnings);
     return parsed;
+}
+
+ParsedSettings readUserSettingsReadOnly(const SettingsTable &table,
+                                        const fs::path &home) {
+    fs::path path = settingsPath(home);
+    std::error_code error;
+    std::optional<std::string> text;
+    if (fs::exists(path, error))
+        text = existingFileText(path);
+    if (!text)
+        return {defaultValues(table), {}};
+    return parseSettings(*text, table);
 }

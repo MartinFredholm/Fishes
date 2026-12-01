@@ -2,12 +2,16 @@
 
 #import <AppKit/AppKit.h>
 #include <dlfcn.h>
+#include <pwd.h>
+#include <unistd.h>
 
 #include "config.h"
 #include "drawing.h"
 #include "frame.h"
 #include "raylib.h"
 #include "screen_layout.h"
+#include "settings_file.h"
+#include "user_settings.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -27,15 +31,36 @@ extern "C" void *saverGetProcAddress(const char *name) {
 
 struct SaverRun {
     SimulationState state;
+    ParameterSet params;
     World world;
     ViewParams view;
     Seabed seabed;
+    std::vector<std::string> overlay_lines;
+    double overlay_start;
 };
 
 static FishesSaverView *raylib_owner = nil;
 static __weak FishesSaverView *newest_started = nil;
 
 static NSScreen *mainDisplay() { return NSScreen.screens.firstObject; }
+
+// The saver host's $HOME is its container; the account database gives the
+// real home, where the app keeps the settings file.
+static ParsedSettings readSettingsFromRealHome(const SettingsTable &table) {
+    const passwd *account = getpwuid(getuid());
+    if (!account || !account->pw_dir)
+        return {defaultValues(table), {}};
+    return readUserSettingsReadOnly(table, account->pw_dir);
+}
+
+static std::vector<std::string>
+warningOverlayLines(const std::vector<std::string> &warnings) {
+    if (warnings.empty())
+        return {};
+    std::vector<std::string> lines = {"Settings warnings:"};
+    lines.insert(lines.end(), warnings.begin(), warnings.end());
+    return lines;
+}
 
 static BOOL isSameDisplay(NSScreen *a, NSScreen *b) {
     NSString *key = @"NSScreenNumber";
@@ -113,8 +138,13 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     return self.isPreview || isSameDisplay(self.window.screen, mainDisplay());
 }
 
-- (NSSize)layoutSize {
-    return self.isPreview ? self.bounds.size : mainDisplay().frame.size;
+- (ScreenLayout)layoutWith:(const LayoutParams &)params {
+    NSSize main = mainDisplay().frame.size;
+    if (self.isPreview)
+        return thumbnailLayout((float)main.width, (float)main.height,
+                               (float)self.bounds.size.width,
+                               (float)self.bounds.size.height, params);
+    return screenLayout((float)main.width, (float)main.height, params);
 }
 
 - (BOOL)acquireRaylib {
@@ -134,19 +164,24 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     InitWindow((int)points.width, (int)points.height, "Fishes");
     raylib_owner = self;
 
-    NSSize layout_size = [self layoutSize];
-    ScreenLayout layout = screenLayout((float)layout_size.width,
-                                       (float)layout_size.height, LAYOUT);
+    ParsedSettings settings = readSettingsFromRealHome(USER_SETTINGS);
+    ParameterSet params =
+        applyToParameters(settings.values, DEFAULT_PARAMETERS);
+    ScreenLayout layout =
+        [self layoutWith:applyToLayout(settings.values, LAYOUT)];
     ViewParams view = {.window_width = GetScreenWidth(),
                        .window_height = GetScreenHeight(),
                        .meters_per_pixel = layout.scale};
     World world = worldForWindow((float)view.window_width,
                                  (float)view.window_height, layout.scale);
     Seabed seabed = loadSeabed(SEABED, view);
+    std::vector<std::string> overlay_lines;
+    if (!self.isPreview)
+        overlay_lines = warningOverlayLines(settings.warnings);
     _run.reset(new SaverRun{
-        spawnSimulation(world, layout.fish_count, layout.shark_count,
-                        DEFAULT_PARAMETERS, SPAWN_MARGIN, GRID_CELL_SIZE),
-        world, view, seabed});
+        spawnSimulation(world, layout.fish_count, layout.shark_count, params,
+                        SPAWN_MARGIN, GRID_CELL_SIZE),
+        params, world, view, seabed, overlay_lines, GetTime()});
     return YES;
 }
 
@@ -169,10 +204,12 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     if (![self acquireRaylib])
         return;
     [_gl.openGLContext makeCurrentContext];
-    const std::vector<std::string> no_overlay;
+    if (!_run->overlay_lines.empty() &&
+        GetTime() - _run->overlay_start > WARNING_DISPLAY_TIME)
+        _run->overlay_lines.clear();
     float dt = std::min(GetFrameTime(), MAX_DT);
-    stepFrame(_run->state, DEFAULT_PARAMETERS, _run->world, _run->view,
-              _run->seabed, no_overlay, dt);
+    stepFrame(_run->state, _run->params, _run->world, _run->view,
+              _run->seabed, _run->overlay_lines, dt);
 }
 
 - (BOOL)hasConfigureSheet {
