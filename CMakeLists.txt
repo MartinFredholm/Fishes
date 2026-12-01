@@ -63,6 +63,10 @@ target_include_directories(user_settings SYSTEM PUBLIC
     $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
 target_compile_options(user_settings PRIVATE -Wall -Wextra)
 
+add_library(settings_file STATIC src/settings_file.cpp)
+target_link_libraries(settings_file PUBLIC user_settings)
+target_compile_options(settings_file PRIVATE -Wall -Wextra)
+
 add_library(drawing STATIC src/drawing.cpp)
 target_include_directories(drawing PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(drawing PUBLIC shark_body raylib)
@@ -76,7 +80,7 @@ if(APPLE)
     target_link_options(native_fullscreen INTERFACE "SHELL:-framework AppKit")
 endif()
 
-add_library(app STATIC src/frame.cpp src/app_window.cpp src/settings_file.cpp)
+add_library(app STATIC src/frame.cpp src/app_window.cpp)
 if(APPLE)
     target_link_libraries(app PRIVATE native_fullscreen)
 endif()
@@ -92,6 +96,7 @@ target_link_libraries(
     motion
     screen_layout
     user_settings
+    settings_file
     raylib
     OpenMP::OpenMP_CXX
 )
@@ -131,7 +136,7 @@ if(APPLE AND FISHES_SAVER_RAYLIB)
         PROPERTIES COMPILE_OPTIONS "-ffast-math;${FISHES_CPU_FLAGS}")
     target_link_libraries(saver_view PUBLIC
         simulation shark_avoidance shark_body motion screen_layout
-        raylib_saver OpenMP::OpenMP_CXX)
+        user_settings settings_file raylib_saver OpenMP::OpenMP_CXX)
     target_link_options(saver_view INTERFACE
         "SHELL:-framework ScreenSaver" "SHELL:-framework AppKit")
 
@@ -156,10 +161,10 @@ add_executable(
     tests/fish_steering_tests.cpp tests/shark_steering_tests.cpp
     tests/screen_layout_tests.cpp tests/keep_inside_tests.cpp
     tests/user_settings_tests.cpp tests/screen_and_settings_system_tests.cpp
-    tests/icon_tests.cpp
+    tests/icon_tests.cpp tests/settings_file_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
 target_link_libraries(shark_body_tests simulation shark_avoidance shark_body motion
-                      screen_layout user_settings icon_geometry)
+                      screen_layout user_settings settings_file icon_geometry)
 add_test(NAME shark_body_tests COMMAND shark_body_tests)
