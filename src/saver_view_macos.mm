@@ -8,11 +8,13 @@
 #include "config.h"
 #include "drawing.h"
 #include "frame.h"
+#include "frame_pacer.h"
 #include "raylib.h"
 #include "screen_layout.h"
 #include "settings_file.h"
 #include "user_settings.h"
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -32,17 +34,45 @@ extern "C" void *saverGetProcAddress(const char *name) {
 struct SaverRun {
     SimulationState state;
     ParameterSet params;
+    ScreenLayout layout;
     World world;
     ViewParams view;
     Seabed seabed;
     std::vector<std::string> overlay_lines;
     double overlay_start;
+    FramePacer pacer;
 };
 
 static FishesSaverView *raylib_owner = nil;
 static __weak FishesSaverView *newest_started = nil;
 
 static NSScreen *mainDisplay() { return NSScreen.screens.firstObject; }
+
+static double secondsNow() {
+    return std::chrono::duration<double>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+static CGDirectDisplayID displayID(NSScreen *screen) {
+    return [screen.deviceDescription[@"NSScreenNumber"] unsignedIntValue];
+}
+
+// [Hz]. Before macOS 12 there is no variable refresh rate on Macs, and the
+// display mode gives the rate, or 0 for built-in panels.
+static double maximumRefreshRate(NSScreen *screen) {
+    double rate = 0.0;
+    if (@available(macOS 12.0, *)) {
+        rate = (double)screen.maximumFramesPerSecond;
+    } else {
+        CGDisplayModeRef mode = CGDisplayCopyDisplayMode(displayID(screen));
+        if (mode) {
+            rate = CGDisplayModeGetRefreshRate(mode);
+            CGDisplayModeRelease(mode);
+        }
+    }
+    return rate > 0.0 ? rate : SAVER_FALLBACK_REFRESH_RATE;
+}
 
 // The saver host's $HOME is its container; the account database gives the
 // real home, where the app keeps the settings file.
@@ -63,8 +93,7 @@ warningOverlayLines(const std::vector<std::string> &warnings) {
 }
 
 static BOOL isSameDisplay(NSScreen *a, NSScreen *b) {
-    NSString *key = @"NSScreenNumber";
-    return a && b && [a.deviceDescription[key] isEqual:b.deviceDescription[key]];
+    return a && b && displayID(a) == displayID(b);
 }
 
 static NSOpenGLView *makeOpenGLView(NSRect frame) {
@@ -167,8 +196,13 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     ParsedSettings settings = readSettingsFromRealHome(USER_SETTINGS);
     ParameterSet params =
         applyToParameters(settings.values, DEFAULT_PARAMETERS);
-    ScreenLayout layout =
-        [self layoutWith:applyToLayout(settings.values, LAYOUT)];
+    LayoutParams layout_params = applyToLayout(settings.values, LAYOUT);
+    if (self.probeForcesFishCap) {
+        NSSize main = mainDisplay().frame.size;
+        layout_params = layoutReachingFishCap((float)main.width,
+                                              (float)main.height, layout_params);
+    }
+    ScreenLayout layout = [self layoutWith:layout_params];
     ViewParams view = {.window_width = GetScreenWidth(),
                        .window_height = GetScreenHeight(),
                        .meters_per_pixel = layout.scale};
@@ -181,7 +215,8 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     _run.reset(new SaverRun{
         spawnSimulation(world, layout.fish_count, layout.shark_count, params,
                         SPAWN_MARGIN, GRID_CELL_SIZE),
-        params, world, view, seabed, overlay_lines, GetTime()});
+        params, layout, world, view, seabed, overlay_lines, GetTime(),
+        startPacing(maximumRefreshRate(mainDisplay()), secondsNow())});
     return YES;
 }
 
@@ -203,6 +238,8 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
         [self releaseRaylib];
     if (![self acquireRaylib])
         return;
+    if (!takeFrameIfDue(_run->pacer, secondsNow()))
+        return;
     [_gl.openGLContext makeCurrentContext];
     if (!_run->overlay_lines.empty() &&
         GetTime() - _run->overlay_start > WARNING_DISPLAY_TIME)
@@ -210,6 +247,12 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     float dt = std::min(GetFrameTime(), MAX_DT);
     stepFrame(_run->state, _run->params, _run->world, _run->view,
               _run->seabed, _run->overlay_lines, dt);
+    if (self.probeFrameDrawn)
+        self.probeFrameDrawn();
+}
+
+- (ScreenLayout)probeRunningLayout {
+    return _run ? _run->layout : ScreenLayout{};
 }
 
 - (BOOL)hasConfigureSheet {
