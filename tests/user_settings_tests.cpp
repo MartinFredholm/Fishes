@@ -23,8 +23,8 @@ SettingsTable testTable() {
                          "Separation strength [m/s^2]"};
     table[COHESION] = {"cohesion", 0.75f, 0.0f, 6.0f, false,
                        "Cohesion strength [1/s^2]"};
-    table[ALIGNMENT_TIME] = {"alignment_time", 0.5f, 0.25f, 4.0f, false,
-                             "Alignment time [s]"};
+    table[ALIGNMENT] = {"alignment", 0.5f, 0.25f, 4.0f, false,
+                        "Alignment strength [1/s]"};
     table[FISH_SIGHT_RANGE] = {"fish_sight_range", 1.25f, 0.5f, 2.0f, false,
                                "Fish sight range [m]"};
     table[COMFORT_RANGE] = {"comfort_range", 0.375f, 0.125f, 1.5f, false,
@@ -236,13 +236,13 @@ TEST_CASE("a fish cap outside its range takes the nearest bound") {
 }
 
 TEST_CASE("values at the bounds are kept with no warning") {
-    const SettingSpec &spec = TABLE[ALIGNMENT_TIME];
+    const SettingSpec &spec = TABLE[ALIGNMENT];
     for (float bound : {spec.minimum, spec.maximum}) {
         CAPTURE(bound);
         ParsedSettings parsed =
-            parse("alignment_time = " + numberText(bound) + "\n");
+            parse("alignment = " + numberText(bound) + "\n");
 
-        CHECK(parsed.values == defaultsWith(ALIGNMENT_TIME, bound));
+        CHECK(parsed.values == defaultsWith(ALIGNMENT, bound));
         CHECK(parsed.warnings.empty());
     }
 }
@@ -360,7 +360,7 @@ TEST_CASE("applying settings changes only the parameters the settings name, "
     ParameterSet expected = base;
     expected.fish_steering.w_separation = values[SEPARATION];
     expected.fish_steering.w_coherence = values[COHESION];
-    expected.fish_steering.T_align = values[ALIGNMENT_TIME];
+    expected.fish_steering.w_align = values[ALIGNMENT];
     expected.fish_steering.sight_range = values[FISH_SIGHT_RANGE];
     expected.fish_steering.comfort_range = values[COMFORT_RANGE];
     expected.fish_steering.w_flee = values[FLEE_STRENGTH];

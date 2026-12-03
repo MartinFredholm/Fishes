@@ -31,7 +31,7 @@ constexpr FishSteeringParams WEIGHTED = {.sight_range = 1.0f,
                                          .w_separation = 2.0f,
                                          .w_coherence = 1.5f,
                                          .w_flee = 3.5f,
-                                         .T_align = 0.4f,
+                                         .w_align = 2.5f,
                                          .T_cruise = 0.6f};
 
 FishSteeringParams unweighted() {
@@ -505,7 +505,7 @@ TEST_CASE("cohesion is W_COHERENCE times the mean relative position of "
 }
 
 TEST_CASE("alignment is the mean neighbour velocity minus the own "
-          "velocity over T_ALIGN") {
+          "velocity times w_align") {
     FishSteeringParams p = unweighted();
     std::vector<Fish> fish = {
         schoolFish({}), schoolFish({0.2f, 0.1f}, 1.4f, 0.5f),
@@ -513,7 +513,7 @@ TEST_CASE("alignment is the mean neighbour velocity minus the own "
         schoolFish({0.1f, -0.5f}, 3.0f, 0.9f)};
     Vector2 mean = (velocity(fish[1]) + velocity(fish[2]) + velocity(fish[3])) /
                    3.0f;
-    checkVector(steer(fish, {}, p), (mean - velocity(fish[0])) / p.T_align);
+    checkVector(steer(fish, {}, p), (mean - velocity(fish[0])) * p.w_align);
 }
 
 TEST_CASE("cruise is heading times (v_cruise - v) over T_CRUISE") {
@@ -538,7 +538,7 @@ TEST_CASE("dead fish, the fish itself and fish beyond the sight range "
     Fish far = schoolFish(unitAt(4.0f) * (1.05f * sight), 2.0f, 1.2f);
     Vector2 rel = live.kin.pos - self.kin.pos;
     Vector2 expected = rel * p.w_coherence +
-                       (velocity(live) - velocity(self)) / p.T_align;
+                       (velocity(live) - velocity(self)) * p.w_align;
     checkVector(steer({self, live, dead, far}, {}, p), expected);
     checkVector(steer({self, dead, far, live}, {}, p), expected);
 

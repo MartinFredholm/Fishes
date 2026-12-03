@@ -82,7 +82,7 @@ The screensaver uses the same file. It only reads it: it never creates the file 
 | `shark_ratio` | How many fish there are per shark. A lower value gives more sharks. |
 | `separation` | How strongly fish push away from neighbours that come too close. |
 | `cohesion` | How strongly fish swim toward the neighbours they see. Higher keeps the school together. |
-| `alignment_time` | How quickly a fish matches the direction and speed of its neighbours. Shorter makes a tighter, more orderly school. |
+| `alignment` | How strongly a fish matches the direction and speed of its neighbours. Higher makes a tighter, more orderly school. |
 | `fish_sight_range` | How far a fish sees its neighbours. |
 | `comfort_range` | The distance below which fish push apart. |
 | `flee_strength` | How strongly fish flee from sharks. |

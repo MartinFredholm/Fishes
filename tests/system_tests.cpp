@@ -123,7 +123,7 @@ constexpr FishSteeringParams FLEE_ONLY = {.sight_range = 1.0f,
                                           .w_separation = 0.0f,
                                           .w_coherence = 0.0f,
                                           .w_flee = 3.5f,
-                                          .T_align = 0.4f,
+                                          .w_align = 2.5f,
                                           .T_cruise = 0.6f};
 
 constexpr HuntingParams SEAM_HUNTING = {.sight_range = 5.0f,
