@@ -20,7 +20,7 @@ Fishes is not registered with Apple, so macOS blocks it the first time. You appr
 2. Open **System Settings → Privacy & Security** and scroll down to **Security**. Next to the line saying "Fishes" was blocked, click **Open Anyway**.
 3. Click **Open Anyway** again and enter your Mac password.
 
-Fishes now opens. On macOS 12 and earlier, the place is called **System Preferences → Security & Privacy**, on the **General** tab.
+Fishes now opens.
 
 If **Open Anyway** does not appear, you can approve it from Terminal instead. Open Terminal (in Applications → Utilities), paste this line and press Return:
 
