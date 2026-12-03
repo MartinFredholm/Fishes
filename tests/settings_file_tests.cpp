@@ -24,8 +24,8 @@ SettingsTable testTable() {
                          "Separation strength [m/s^2]"};
     table[COHESION] = {"cohesion", 0.5f, 0.0f, 5.0f, false,
                        "Cohesion strength [1/s^2]"};
-    table[ALIGNMENT_TIME] = {"alignment_time", 0.75f, 0.25f, 3.0f, false,
-                             "Alignment time [s]"};
+    table[ALIGNMENT] = {"alignment", 0.75f, 0.25f, 3.0f, false,
+                        "Alignment strength [1/s]"};
     table[FISH_SIGHT_RANGE] = {"fish_sight_range", 1.5f, 0.5f, 2.5f, false,
                                "Fish sight range [m]"};
     table[COMFORT_RANGE] = {"comfort_range", 0.25f, 0.125f, 1.0f, false,

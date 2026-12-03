@@ -77,7 +77,7 @@ constexpr FishSteeringParams FISH_STEERING = {
     .w_separation = 1.5f,
     .w_coherence = 1.0f,
     .w_flee = 3.0f,
-    .T_align = 0.3f,
+    .w_align = 3.33f,
     .T_cruise = T_CRUISE};
 
 constexpr SharkSteeringParams SHARK_STEERING = {
@@ -200,10 +200,10 @@ constexpr SettingsTable USER_SETTINGS = [] {
                        false,
                        "How strongly fish steer toward the neighbours they "
                        "see [1/s^2]"};
-    table[ALIGNMENT_TIME] = {"alignment_time", FISH_STEERING.T_align, 0.05f,
-                             5.0f, false,
-                             "Time a fish takes to match its neighbours' "
-                             "velocity; shorter is tighter [s]"};
+    table[ALIGNMENT] = {"alignment", FISH_STEERING.w_align, 0.2f, 20.0f,
+                        false,
+                        "How strongly fish match their neighbours' "
+                        "velocity [1/s]"};
     table[FISH_SIGHT_RANGE] = {"fish_sight_range", FISH_STEERING.sight_range,
                                0.1f, 3.0f, false,
                                "How far a fish sees its neighbours [m]"};

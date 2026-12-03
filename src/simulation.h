@@ -52,7 +52,7 @@ struct FishSteeringParams {
     float w_separation;     // [m/s^2]
     float w_coherence;      // [1/s^2]
     float w_flee;           // [m/s^2]
-    float T_align;          // [s]
+    float w_align;          // [1/s]
     float T_cruise;         // [s]
 };
 

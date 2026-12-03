@@ -242,7 +242,7 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
     }
 
     Vector2 a_des =
-        params.w_walls * a_walls + a_align / params.T_align +
+        params.w_walls * a_walls + params.w_align * a_align +
         a_cruise / params.T_cruise + params.w_coherence * a_coh +
         params.w_separation * a_sep +
         params.w_flee *

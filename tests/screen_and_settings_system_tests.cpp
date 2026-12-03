@@ -22,7 +22,7 @@ SettingsTable systemTable() {
     table[SHARK_RATIO] = {"shark_ratio", 200.0f, 20.0f, 3000.0f, false, "r"};
     table[SEPARATION] = {"separation", 2.0f, 0.0f, 8.0f, false, "s"};
     table[COHESION] = {"cohesion", 1.0f, 0.0f, 8.0f, false, "c"};
-    table[ALIGNMENT_TIME] = {"alignment_time", 0.5f, 0.1f, 4.0f, false, "a"};
+    table[ALIGNMENT] = {"alignment", 0.5f, 0.1f, 4.0f, false, "a"};
     table[FISH_SIGHT_RANGE] = {"fish_sight_range", 1.0f, 0.2f, 2.5f, false,
                                "f"};
     table[COMFORT_RANGE] = {"comfort_range", 0.4f, 0.1f, 1.5f, false, "c"};

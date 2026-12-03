@@ -158,7 +158,7 @@ ParameterSet applyToParameters(const SettingValues &values,
     FishSteeringParams &fish = params.fish_steering;
     fish.w_separation = values[SEPARATION];
     fish.w_coherence = values[COHESION];
-    fish.T_align = values[ALIGNMENT_TIME];
+    fish.w_align = values[ALIGNMENT];
     fish.sight_range = values[FISH_SIGHT_RANGE];
     fish.comfort_range = values[COMFORT_RANGE];
     fish.w_flee = values[FLEE_STRENGTH];
