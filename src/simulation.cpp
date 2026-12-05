@@ -64,7 +64,7 @@ std::vector<Vector2> killFish(std::vector<Shark> &sharks,
         }
         Fish &target = fish[s.target.index];
         if ((s.target.distance < params.eat_distance) &&
-            (std::abs(Vector2Angle(s.kin.heading, target.kin.heading)) <
+            (std::abs(Vector2Angle(s.kin.heading, s.target.relative_pos)) <
              params.eat_heading_angle) &&
             (s.hunger.time > params.eat_duration)) {
             target.dead = true;

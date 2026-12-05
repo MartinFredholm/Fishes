@@ -130,12 +130,13 @@ struct Meal {
     std::vector<Fish> fish;
 };
 
-Meal mealReady(float distance, float heading_difference, Hunger hunger) {
+Meal mealReady(float distance, float bearing, Hunger hunger,
+               float fish_phi = 0.0f) {
     Shark s = sharkAt(SHARK_NOSE, 0.0f);
-    Vector2 relative_pos = {0.6f * distance, 0.8f * distance};
+    Vector2 relative_pos = Vector2Rotate(s.kin.heading, bearing) * distance;
     s.target = {0, relative_pos, distance};
     s.hunger = hunger;
-    return {{s}, {fishAt(SHARK_NOSE + relative_pos, heading_difference)}};
+    return {{s}, {fishAt(SHARK_NOSE + relative_pos, fish_phi)}};
 }
 
 void checkNothingEaten(Meal meal) {
@@ -151,10 +152,9 @@ void checkNothingEaten(Meal meal) {
 
 TEST_CASE("a shark eats its target when close, aligned and past the eat "
           "duration") {
-    for (float heading_difference : {0.9f * HUNTING.eat_heading_angle,
-                                     -0.9f * HUNTING.eat_heading_angle}) {
-        Meal meal = mealReady(0.9f * HUNTING.eat_distance, heading_difference,
-                              HUNGRY);
+    for (float bearing : {0.9f * HUNTING.eat_heading_angle,
+                          -0.9f * HUNTING.eat_heading_angle}) {
+        Meal meal = mealReady(0.9f * HUNTING.eat_distance, bearing, HUNGRY);
         Vector2 fish_pos = meal.fish[0].kin.pos;
         std::vector<Vector2> killed = killFish(meal.sharks, meal.fish, HUNTING);
         REQUIRE(killed.size() == 1);
@@ -171,7 +171,16 @@ TEST_CASE("a target at or beyond the eat distance is not eaten") {
     checkNothingEaten(mealReady(1.1f * HUNTING.eat_distance, 0.0f, HUNGRY));
 }
 
-TEST_CASE("a target swimming beyond the eat heading angle is not eaten") {
+TEST_CASE("a target ahead is eaten whichever way it swims") {
+    for (float fish_phi : {0.5f * PI, PI, -0.5f * PI}) {
+        Meal meal =
+            mealReady(0.5f * HUNTING.eat_distance, 0.0f, HUNGRY, fish_phi);
+        CHECK(killFish(meal.sharks, meal.fish, HUNTING).size() == 1);
+        CHECK(meal.fish[0].dead);
+    }
+}
+
+TEST_CASE("a target outside the eat heading angle is not eaten") {
     float d = 0.5f * HUNTING.eat_distance;
     checkNothingEaten(mealReady(d, 1.1f * HUNTING.eat_heading_angle, HUNGRY));
     checkNothingEaten(mealReady(d, -1.1f * HUNTING.eat_heading_angle, HUNGRY));

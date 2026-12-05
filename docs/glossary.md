@@ -24,7 +24,7 @@ _Not to be confused with_: flee wall fade, which acts after the escape turn.
 **Flee wall fade**: Near a wall, the part of the flee that points into the wall fades, each axis on its own. It uses the wall repulsion's ramp: no fade at `WALL_BUFFER_DIST` from the wall, fully gone at the wall. The part along the wall stays, and the flee is normalised after the fade, so it keeps its full strength and cornered fish run along the wall instead of into it.
 _Not to be confused with_: wall repulsion, which pushes away from the wall and does not depend on the sharks.
 
-**Hunting**: A shark's target selection, hunger and eating. Target selection picks the closest live fish within sight range. Hunger rises once the eat duration has passed since the last meal and scales the chase. Eating kills the target when it is close and swimming the same way, and resets hunger.
+**Hunting**: A shark's target selection, hunger and eating. Target selection picks the closest live fish within sight range. Hunger rises once the eat duration has passed since the last meal and scales the chase. Eating kills the target when it is close and in front of the shark, within the eat heading angle, and resets hunger.
 
 **Shark sight range**: The shark has one sight range. `SHARK_STEERING.sight_range` is defined as `SHARK_HUNTING.sight_range`, so target selection and the chase fall-off use the same value.
 
