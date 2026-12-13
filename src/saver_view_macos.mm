@@ -10,6 +10,7 @@
 #include "frame.h"
 #include "frame_pacer.h"
 #include "raylib.h"
+#include "saver_starts.h"
 #include "screen_layout.h"
 #include "settings_file.h"
 #include "user_settings.h"
@@ -119,6 +120,7 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     NSOpenGLView *_gl;
     std::unique_ptr<SaverRun> _run;
     id _willStopObserver;
+    SaverStarts _starts;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame isPreview:(BOOL)isPreview {
@@ -131,7 +133,7 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
                     object:nil
                      queue:NSOperationQueue.mainQueue
                 usingBlock:^(NSNotification *) {
-                  [weakSelf stopAnimation];
+                  [weakSelf hostWillStop];
                 }];
     return self;
 }
@@ -151,7 +153,14 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
     NSRectFill(rect);
 }
 
+- (void)hostWillStop {
+    recordStopRequest(_starts);
+    [self stopAnimation];
+}
+
 - (void)startAnimation {
+    if (!acceptStart(_starts))
+        return;
     self.animationTimeInterval = SAVER_ANIMATION_INTERVAL;
     if ([self showsFishes])
         newest_started = self;

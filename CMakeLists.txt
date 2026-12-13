@@ -61,6 +61,10 @@ add_library(frame_pacer STATIC src/frame_pacer.cpp)
 target_include_directories(frame_pacer PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(frame_pacer PRIVATE -Wall -Wextra)
 
+add_library(saver_starts STATIC src/saver_starts.cpp)
+target_include_directories(saver_starts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(saver_starts PRIVATE -Wall -Wextra)
+
 add_library(user_settings STATIC src/user_settings.cpp)
 target_include_directories(user_settings PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_include_directories(user_settings SYSTEM PUBLIC
@@ -140,7 +144,8 @@ if(APPLE AND FISHES_SAVER_RAYLIB)
         PROPERTIES COMPILE_OPTIONS "-ffast-math;${FISHES_CPU_FLAGS}")
     target_link_libraries(saver_view PUBLIC
         simulation shark_avoidance shark_body motion screen_layout
-        user_settings settings_file frame_pacer raylib_saver OpenMP::OpenMP_CXX)
+        user_settings settings_file frame_pacer saver_starts raylib_saver
+        OpenMP::OpenMP_CXX)
     target_link_options(saver_view INTERFACE
         "SHELL:-framework ScreenSaver" "SHELL:-framework AppKit")
 
@@ -170,11 +175,11 @@ add_executable(
     tests/screen_layout_tests.cpp tests/keep_inside_tests.cpp
     tests/user_settings_tests.cpp tests/screen_and_settings_system_tests.cpp
     tests/icon_tests.cpp tests/settings_file_tests.cpp
-    tests/frame_pacer_tests.cpp
+    tests/frame_pacer_tests.cpp tests/saver_starts_tests.cpp
 )
 target_include_directories(shark_body_tests PRIVATE third_party)
 target_compile_options(shark_body_tests PRIVATE -Wall -Wextra)
 target_link_libraries(shark_body_tests simulation shark_avoidance shark_body motion
                       screen_layout user_settings settings_file icon_geometry
-                      frame_pacer)
+                      frame_pacer saver_starts)
 add_test(NAME shark_body_tests COMMAND shark_body_tests)
