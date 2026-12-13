@@ -60,6 +60,7 @@ struct SharkSteeringParams {
     float sight_range;      // [m]
     float comfort_range;    // [m] from the nose to another shark's body line
     float wall_buffer_dist; // [m]
+    float wall_fade_angle;  // [rad] away from parallel to the wall
     float w_walls;          // [m/s^2]
     float w_separation;     // [m/s^2]
     float w_chase;          // [m/s^2]
@@ -109,6 +110,10 @@ struct Grid {
 
 Vector2 unweightedWallRepulsion(Vector2 pos, float wall_clearance,
                                 float wall_buffer_dist, World world);
+
+Vector2 headingFadedWallRepulsion(const Kinematics &kin, float wall_clearance,
+                                  float wall_buffer_dist, float fade_angle,
+                                  World world);
 
 Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
                                 const std::vector<Fish> &fish,

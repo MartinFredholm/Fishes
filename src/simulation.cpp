@@ -252,6 +252,30 @@ Vector2 desiredFishAcceleration(int i, const std::vector<Shark> &sharks,
     return a_des;
 }
 
+namespace {
+
+float awayFromWallFade(float heading_away, float fade_angle) {
+    float fade_end = std::sin(fade_angle);
+    if (heading_away <= 0.0f)
+        return 1.0f;
+    if (heading_away >= fade_end)
+        return 0.0f;
+    return 1.0f - heading_away / fade_end;
+}
+
+} // namespace
+
+Vector2 headingFadedWallRepulsion(const Kinematics &kin, float wall_clearance,
+                                  float wall_buffer_dist, float fade_angle,
+                                  World world) {
+    Vector2 push = unweightedWallRepulsion(kin.pos, wall_clearance,
+                                           wall_buffer_dist, world);
+    float away_x = (push.x < 0.0f) ? -kin.heading.x : kin.heading.x;
+    float away_y = (push.y < 0.0f) ? -kin.heading.y : kin.heading.y;
+    return {push.x * awayFromWallFade(away_x, fade_angle),
+            push.y * awayFromWallFade(away_y, fade_angle)};
+}
+
 std::vector<OtherShark> otherSharks(int i, const std::vector<Shark> &sharks) {
     std::vector<OtherShark> others;
     others.reserve(sharks.size() - 1);
@@ -284,8 +308,9 @@ Vector2 desiredSharkAcceleration(int i, const std::vector<Shark> &sharks,
         }
     }
 
-    Vector2 a_walls = unweightedWallRepulsion(
-        self.kin.pos, motion.wall_clearance, params.wall_buffer_dist, world);
+    Vector2 a_walls = headingFadedWallRepulsion(
+        self.kin, motion.wall_clearance, params.wall_buffer_dist,
+        params.wall_fade_angle, world);
 
     Vector2 a_cruise = self.kin.heading * (motion.v_cruise - self.kin.v);
 

@@ -14,6 +14,7 @@ constexpr Vector2 MIDDLE = {STEER_WORLD.width / 2, STEER_WORLD.height / 2};
 constexpr SharkSteeringParams WEIGHTED = {.sight_range = 7.0f,
                                           .comfort_range = 2.5f,
                                           .wall_buffer_dist = 2.0f,
+                                          .wall_fade_angle = 0.3f,
                                           .w_walls = 4.5f,
                                           .w_separation = 3.5f,
                                           .w_chase = 2.5f,
@@ -197,12 +198,122 @@ TEST_CASE("wall repulsion points away from the nearer wall and rises "
                                 {-1, -1}}}) {
                 CAPTURE(c.pos.x);
                 CAPTURE(c.pos.y);
-                Vector2 a = steer({sharkAt(c.pos, 2.2f)}, p, motion);
+                float into_wall = std::atan2(c.away.y, -c.away.x);
+                Vector2 a = steer({sharkAt(c.pos, into_wall)}, p, motion);
                 CHECK(a.x == doctest::Approx(size * c.away.x).epsilon(1e-4));
                 CHECK(a.y == doctest::Approx(size * c.away.y).epsilon(1e-4));
             }
         }
     }
+}
+
+namespace {
+
+struct WallCase {
+    Vector2 pos;
+    Vector2 away;
+    Vector2 along;
+};
+
+std::vector<WallCase> wallCasesAtDepth(float depth, float clearance,
+                                       float buffer) {
+    float d = clearance + (1.0f - depth) * buffer;
+    return {{{d, MIDDLE.y}, {1, 0}, {0, 1}},
+            {{STEER_WORLD.width - d, MIDDLE.y}, {-1, 0}, {0, -1}},
+            {{MIDDLE.x, d}, {0, 1}, {-1, 0}},
+            {{MIDDLE.x, STEER_WORLD.height - d}, {0, -1}, {1, 0}}};
+}
+
+float phiOf(Vector2 heading) { return std::atan2(-heading.y, heading.x); }
+
+float pushAwayFromWall(const WallCase &c, float turned_away,
+                       const SharkSteeringParams &p,
+                       const MotionParams &motion) {
+    Vector2 heading = c.along * std::cos(turned_away) +
+                      c.away * std::sin(turned_away);
+    Vector2 a = steer({sharkAt(c.pos, phiOf(heading))}, p, motion);
+    return Vector2DotProduct(a, c.away);
+}
+
+} // namespace
+
+TEST_CASE("wall repulsion is full with the heading parallel to the wall") {
+    SharkSteeringParams p = only(&SharkSteeringParams::w_walls);
+    MotionParams motion = SHARK_PARAMS;
+    motion.wall_clearance = 0.6f;
+    for (float depth : {0.25f, 0.5f, 0.9f}) {
+        for (const WallCase &c :
+             wallCasesAtDepth(depth, motion.wall_clearance,
+                              p.wall_buffer_dist)) {
+            CAPTURE(depth);
+            CAPTURE(c.pos.x);
+            CAPTURE(c.pos.y);
+            for (Vector2 along : {c.along, c.along * -1.0f}) {
+                WallCase other_way = {c.pos, c.away, along};
+                CHECK(pushAwayFromWall(other_way, 0.0f, p, motion) ==
+                      doctest::Approx(p.w_walls * depth).epsilon(1e-4));
+            }
+        }
+    }
+}
+
+TEST_CASE("wall repulsion is zero once the heading turns away from the wall "
+          "by the wall fade angle or more") {
+    SharkSteeringParams p = only(&SharkSteeringParams::w_walls);
+    MotionParams motion = SHARK_PARAMS;
+    motion.wall_clearance = 0.6f;
+    float fade = p.wall_fade_angle;
+    for (const WallCase &c :
+         wallCasesAtDepth(0.5f, motion.wall_clearance, p.wall_buffer_dist)) {
+        CAPTURE(c.pos.x);
+        CAPTURE(c.pos.y);
+        for (float turned_away : {fade + 0.01f, 0.5f * (fade + PI / 2),
+                                  PI / 2}) {
+            CAPTURE(turned_away);
+            Vector2 heading = c.along * std::cos(turned_away) +
+                              c.away * std::sin(turned_away);
+            Vector2 a = steer({sharkAt(c.pos, phiOf(heading))}, p, motion);
+            CHECK(std::abs(a.x) <= 1e-5f);
+            CHECK(std::abs(a.y) <= 1e-5f);
+        }
+    }
+}
+
+TEST_CASE("wall repulsion shrinks as the heading turns away from the wall "
+          "within the wall fade angle") {
+    SharkSteeringParams p = only(&SharkSteeringParams::w_walls);
+    MotionParams motion = SHARK_PARAMS;
+    motion.wall_clearance = 0.6f;
+    float fade = p.wall_fade_angle;
+    for (const WallCase &c :
+         wallCasesAtDepth(0.5f, motion.wall_clearance, p.wall_buffer_dist)) {
+        CAPTURE(c.pos.x);
+        CAPTURE(c.pos.y);
+        float full = pushAwayFromWall(c, 0.0f, p, motion);
+        float previous = full;
+        for (float fraction : {0.25f, 0.5f, 0.75f}) {
+            CAPTURE(fraction);
+            float push = pushAwayFromWall(c, fraction * fade, p, motion);
+            CHECK(push > 0.0f);
+            CHECK(push < previous);
+            previous = push;
+        }
+    }
+}
+
+TEST_CASE("wall repulsion near a corner fades each wall on its own") {
+    SharkSteeringParams p = only(&SharkSteeringParams::w_walls);
+    MotionParams motion = SHARK_PARAMS;
+    motion.wall_clearance = 0.6f;
+    float depth = 0.5f;
+    float d = motion.wall_clearance + (1.0f - depth) * p.wall_buffer_dist;
+    float steeply_away = p.wall_fade_angle + 0.3f;
+    Vector2 away_from_left_into_top = {std::sin(steeply_away),
+                                       -std::cos(steeply_away)};
+    Vector2 a = steer({sharkAt({d, d}, phiOf(away_from_left_into_top))}, p,
+                      motion);
+    CHECK(std::abs(a.x) <= 1e-5f);
+    CHECK(a.y == doctest::Approx(p.w_walls * depth).epsilon(1e-4));
 }
 
 namespace {
