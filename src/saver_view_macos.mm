@@ -153,9 +153,19 @@ static NSOpenGLView *makeOpenGLView(NSRect frame) {
 
 - (void)startAnimation {
     self.animationTimeInterval = SAVER_ANIMATION_INTERVAL;
-    if ([self showsFishes])
+    if ([self showsFishes]) {
+        [newest_started hideWindowReplacedBy:self];
         newest_started = self;
+    }
     [super startAnimation];
+}
+
+// The host never closes a session's window. Left on screen, older windows show
+// black behind the lock screen instead of the wallpaper.
+- (void)hideWindowReplacedBy:(FishesSaverView *)newer {
+    if (self == newer || self.isPreview || self.window == newer.window)
+        return;
+    [self.window orderOut:nil];
 }
 
 - (void)stopAnimation {

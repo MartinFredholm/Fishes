@@ -10,9 +10,11 @@
 
 **Cause.** The minimum window size assumes the default scale. The user settings ranges, or the layout, have no lower bound on the world size.
 
+# Fixed
+
 ## The lock screen is black after the saver, from the second session on
 
-**Status.** Open. Found on 2026-12-15 in release 0.2.1 on macOS 15.7.9. Not fixed. Present since the saver first shipped (0.2.0); the saver code has not changed since.
+**Status.** Fixed on 2026-12-18 by hiding the windows of older sessions. Confirmed by eye in three idle sessions in a row in one host: the wallpaper showed each time. Found on 2026-12-15 in release 0.2.1 on macOS 15.7.9. Present since the saver first shipped (0.2.0).
 
 **Symptom.** The saver starts and locks the screen. On wake, the lock screen behind the password box is black instead of the desktop wallpaper. With a fresh saver host, the first session shows the wallpaper. Every later session in the same host shows black.
 
@@ -20,23 +22,23 @@
 
 The host process, `legacyScreenSaver`, is not ours. macOS keeps it running across sessions until logout, restart or memory pressure. One host served about nine sessions over a day. Each session gets a new full-screen window with a new Fishes view, and the old windows are never closed. A window query after three sessions (`CGWindowListCopyWindowInfo`) found three windows: full screen, alpha 1, off screen while unlocked. The two old ones were at window level 0. Their views never get raylib back, so `drawRect:` fills them black.
 
-**Cause (probable).** On wake, the host hides only the current session's window. The older windows stay on screen behind the password box, opaque and black.
+**Cause.** On wake, the host hides only the current session's window. The older windows stay on screen behind the password box, opaque and black.
 
 **Ruled out.** The current view painting black on `com.apple.screensaver.willstop` alone. It does that in the first session too, and the first session shows the wallpaper.
 
 **Not verified.**
-- That the old windows are on screen during the lock screen. They exist, are opaque and full screen, and handoff 03 of cycle macos-saver found that the host restarts every old view and that all of them report `isVisible = YES`.
-- Whether making the old views clear, or hiding their windows, lets the wallpaper show through. That depends on the host window's own background.
+- That the old windows are on screen during the lock screen. The window list cannot show it (see below). Hiding them fixed the bug, which supports the cause.
+- With more than one display: the old windows on other displays are never the newest view, so they are not hidden.
 
 **How to reproduce.** `killall legacyScreenSaver`. Let the saver start on idle, wake the Mac: wallpaper. Unlock and repeat: black. Preview does not lock, so it does not show the bug. On 2026-12-18, `open -a ScreenSaverEngine` did lock the screen, against what this entry first said.
 
-**Fix tried, not verified (2026-12-18).** When a new full-screen view started, the previous newest view called `orderOut:` on its window, so only the current session's window was left. It built and the tests passed, but it could not be judged, because the full-screen saver had turned black (next entry). The change was removed. Not committed.
+**Fix.** When a new full-screen view starts, the previous newest view calls `orderOut:` on its window, so only the current session's window is left. The host hides that one on wake, as it does in the first session. The first test of the fix was blocked, because the full-screen saver had turned black (see "The full-screen saver is black"). A restart cleared that.
 
 **Seen on 2026-12-18.** The full-screen window is not shown directly. WallpaperAgent shows it in its own `WallpaperScreenSaverWindow`. The host's window has class `NSServiceViewControllerWindow`. While the current session runs, it sits at level −2147483625 and counts as off screen. When the next session starts, it drops to level 0. One host had 18 such windows. The window list cannot show whether the old windows are behind the lock screen, because the host's windows never count as on screen.
 
 ## The full-screen saver is black: it draws, but nothing reaches the screen
 
-**Status.** Open. Found on 2026-12-18 on macOS 15.7.9. Not fixed. It blocks the check of the lock screen bug above.
+**Status.** Gone after a restart on 2026-12-18. Found the same day on macOS 15.7.9. No code change. The likely cause is a stuck state in WallpaperAgent or loginwindow, not Fishes. If it comes back, restart first.
 
 **Symptom.** When the saver starts, the screen goes black instead of showing fish. The released 0.2.1, a build of HEAD and builds with debug logging all behave the same. The System Settings thumbnail shows fish. Built-in Apple savers run normally. On 2026-12-15 the same Mac showed fish.
 
@@ -49,11 +51,7 @@ The host process, `legacyScreenSaver`, is not ours. macOS keeps it running acros
 - A window-list logger that ran during the first tests: the screen was still black after it stopped.
 - Making the GL view layer-backed (`wantsLayer = YES`): it already is (`_NSOpenGLViewBackingLayer`), and it stayed black.
 
-**Cause.** Unknown. Guess: WallpaperAgent mirrors the host window, which is hidden, and the OpenGL layer's content does not reach that mirror.
-
-**Not tried.** A restart or logout, to reset WallpaperAgent and loginwindow. Drawing through Metal or a `CAOpenGLLayer`.
-
-# Fixed
+**Cause.** Unknown. A restart cleared it. WallpaperAgent had been running since before the first black screen. It mirrors the host's window, which is hidden, so the guess is that this mirroring got stuck. Not verified.
 
 ## Sharks stutter: about 1 frame in 12 takes two to three times as long
 
